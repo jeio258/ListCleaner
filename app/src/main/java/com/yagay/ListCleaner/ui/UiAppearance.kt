@@ -2,12 +2,14 @@ package com.yagay.ListCleaner.ui
 
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -46,6 +48,48 @@ internal object UiAppearanceStore {
     }
 }
 
+/**
+ * Single theme builder. The composition theme and the Settings palette editor both resolve their
+ * colours here, so an untouched role can never disagree with what the app actually renders.
+ */
+internal fun themeColorScheme(
+    context: Context,
+    dark: Boolean,
+    accent: UiAccent,
+    customAccentHex: String,
+): ColorScheme {
+    val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    if (accent == UiAccent.DYNAMIC) return base
+    val primary = when (accent) {
+        UiAccent.BLUE -> if (dark) Color(0xFFB0C6FF) else Color(0xFF2859AB)
+        UiAccent.GREEN -> if (dark) Color(0xFFA3DAB8) else Color(0xFF256845)
+        UiAccent.PURPLE -> if (dark) Color(0xFFD4BBFF) else Color(0xFF7144AA)
+        UiAccent.CUSTOM -> Color(android.graphics.Color.parseColor(customAccentHex))
+        UiAccent.DYNAMIC -> base.primary
+    }
+    // Neutral surfaces remain dynamic; all *interactive* color roles
+    // share the chosen accent family instead of mixing dynamic secondary
+    // and tertiary hues with custom primary buttons and selected rows.
+    val onAccent = if (dark) Color.Black else Color.White
+    val selectedContainer = primary.copy(
+        alpha = if (dark) 0.25f else 0.12f
+    ).compositeOver(base.surface)
+    return base.copy(
+        primary = primary,
+        onPrimary = onAccent,
+        primaryContainer = selectedContainer,
+        onPrimaryContainer = primary,
+        secondary = primary,
+        onSecondary = onAccent,
+        secondaryContainer = selectedContainer,
+        onSecondaryContainer = primary,
+        tertiary = primary,
+        onTertiary = onAccent,
+        tertiaryContainer = selectedContainer,
+        onTertiaryContainer = primary
+    )
+}
+
 @Composable
 internal fun ListCleanerUiTheme(
     colorMode: UiColorMode,
@@ -53,42 +97,16 @@ internal fun ListCleanerUiTheme(
 ) {
     val context = LocalContext.current
     val dark = colorMode.usesDarkTheme(isSystemInDarkTheme())
-    val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     val accent = UiPreferencesRuntime.current.accent
-    val scheme = when (accent) {
-        UiAccent.DYNAMIC -> base
-        else -> {
-            val primary = when (accent) {
-                UiAccent.BLUE -> if (dark) Color(0xFFB0C6FF) else Color(0xFF2859AB)
-                UiAccent.GREEN -> if (dark) Color(0xFFA3DAB8) else Color(0xFF256845)
-                UiAccent.PURPLE -> if (dark) Color(0xFFD4BBFF) else Color(0xFF7144AA)
-                UiAccent.CUSTOM -> Color(android.graphics.Color.parseColor(UiPreferencesRuntime.current.customAccentHex))
-                UiAccent.DYNAMIC -> base.primary
-            }
-            // Neutral surfaces remain dynamic; all *interactive* color roles
-            // share the chosen accent family instead of mixing dynamic secondary
-            // and tertiary hues with custom primary buttons and selected rows.
-            val onAccent = if (dark) Color.Black else Color.White
-            val selectedContainer = primary.copy(
-                alpha = if (dark) 0.25f else 0.12f
-            ).compositeOver(base.surface)
-            base.copy(
-                primary = primary,
-                onPrimary = onAccent,
-                primaryContainer = selectedContainer,
-                onPrimaryContainer = primary,
-                secondary = primary,
-                onSecondary = onAccent,
-                secondaryContainer = selectedContainer,
-                onSecondaryContainer = primary,
-                tertiary = primary,
-                onTertiary = onAccent,
-                tertiaryContainer = selectedContainer,
-                onTertiaryContainer = primary
-            )
-        }
+    val customAccentHex = UiPreferencesRuntime.current.customAccentHex
+    val scheme = remember(context, dark, accent, customAccentHex) {
+        themeColorScheme(context, dark, accent, customAccentHex)
     }
-    CompositionLocalProvider(LocalListCleanerDarkTheme provides dark) {
+    val v2Colors = remember(dark, scheme) { v2ColorsFor(dark, scheme) }
+    CompositionLocalProvider(
+        LocalListCleanerDarkTheme provides dark,
+        LocalV2Colors provides v2Colors,
+    ) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

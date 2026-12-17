@@ -25,8 +25,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -39,7 +37,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.yagay.ListCleaner.R
 
 /** One flat modal treatment for app-owned dialogs; native system dialogs are unaffected. */
 /** Unified app-owned flat dialog, preserving platform focus and dismiss handling. */
@@ -182,18 +179,6 @@ internal fun FlatPopupMenu(
     }
 }
 
-/** Shared title for category and filter popups. */
-@Composable
-internal fun FlatPopupHeader(title: String) {
-    AdaptiveText(
-        title,
-        modifier = Modifier.fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialSelectionPalette.text(),
-        maxLines = 2
-    )
-}
 
 /**
  * Flat footer with a single fixed 48dp minimum target height. No nested menu
@@ -214,26 +199,6 @@ internal fun FlatPopupFooter(
     )
 }
 
-@Composable
-internal fun AdaptiveDropdownMenu(
-    expanded: Boolean,
-    onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier,
-    offset: DpOffset = DpOffset.Zero,
-    scrollState: ScrollState = rememberScrollState(),
-    menuWidth: Dp = 224.dp,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    FlatPopupMenu(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        modifier = modifier,
-        offset = offset,
-        scrollState = scrollState,
-        menuWidth = menuWidth,
-        content = content
-    )
-}
 
 /** Flat menu row: the popup owns scroll, and options own a single 48dp target. */
 @Composable
@@ -268,28 +233,3 @@ internal fun AdaptiveDropdownMenuItem(
     }
 }
 
-/** One menu entry point for categories, filter, app actions and settings. */
-@Composable
-internal fun FlatWorkspaceDropdownMenu(
-    expanded: Boolean,
-    onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier,
-    offset: DpOffset = DpOffset.Zero,
-    scrollState: ScrollState = rememberScrollState(),
-    menuWidth: Dp = 224.dp,
-    header: (@Composable () -> Unit)? = null,
-    footer: (@Composable () -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    FlatPopupMenu(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        modifier = modifier,
-        offset = offset,
-        scrollState = scrollState,
-        menuWidth = menuWidth,
-        header = header,
-        footer = footer,
-        content = content
-    )
-}

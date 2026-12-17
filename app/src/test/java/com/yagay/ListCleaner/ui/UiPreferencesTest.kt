@@ -1,10 +1,9 @@
 package com.yagay.ListCleaner.ui
 
 import com.yagay.ListCleaner.domain.AppTypeFilter
-import com.yagay.ListCleaner.data.CleanupKind
-import com.yagay.ListCleaner.domain.IntentKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,89 +22,6 @@ class UiPreferencesTest {
         val preferences = UiPreferences(listStyle = UiListStyle.GROUPED).normalized()
         assertEquals(UiListStyle.ORIGINAL, preferences.listStyle)
         assertEquals(UiListStyle.ORIGINAL, UiPreferences().normalized().listStyle)
-    }
-
-    @Test fun homeFavoritesCanBeAddedRemovedAndReorderedWithoutChangingRules() {
-        val available = listOf("OPEN", "SHARE", "DIRECT_SHARE", "BROWSER")
-        val saved = listOf("SHARE", "LEGACY", "OPEN")
-        assertEquals(listOf("SHARE", "LEGACY", "OPEN", "BROWSER"),
-            updatePinnedFavorites(saved, available, setOf("OPEN", "SHARE", "BROWSER")))
-        assertEquals(listOf("LEGACY"), updatePinnedFavorites(saved, available, emptySet()))
-        assertEquals(listOf("OPEN", "SHARE"),
-            movePinnedCategory(listOf("SHARE", "OPEN"), "OPEN", -1))
-        assertEquals(saved, listOf("SHARE", "LEGACY", "OPEN"))
-        assertTrue(UiPreferences().pinnedEntryKinds.isEmpty())
-    }
-
-    @Test fun mixedHomeFavoritesReuseEntryAndComponentPinsAndPreserveDragOrder() {
-        val entry = CleanupCategoryId.Entry(IntentKind.OPEN)
-        val otherEntry = CleanupCategoryId.Entry(IntentKind.SHARE)
-        val component = CleanupCategoryId.Root(CleanupKind.WIDGET)
-        val otherComponent = CleanupCategoryId.Root(CleanupKind.TILE)
-        val available: List<CleanupCategoryId> =
-            listOf(entry, otherEntry, component, otherComponent)
-        val existing = UiPreferences(
-            pinnedEntryKinds = listOf(IntentKind.OPEN),
-            pinnedRootKinds = listOf(CleanupKind.WIDGET),
-        )
-        assertEquals(listOf(entry, component), homeFavoriteCategories(existing, available))
-        val updated = updateHomeFavorites(
-            existing, listOf(component, otherEntry, entry, otherComponent), available
-        ).normalized()
-        assertEquals(listOf(IntentKind.SHARE, IntentKind.OPEN), updated.pinnedEntryKinds)
-        assertEquals(listOf(CleanupKind.WIDGET, CleanupKind.TILE), updated.pinnedRootKinds)
-        assertEquals(listOf(component, otherEntry, entry, otherComponent),
-            homeFavoriteCategories(updated, available))
-        // Dragging between Entry and Component does not disturb pinned membership.
-        val reordered = updateHomeFavorites(
-            updated, movePinnedCategory(
-                homeFavoriteCategories(updated, available), entry, -2
-            ), available
-        ).normalized()
-        assertEquals(listOf(entry, component, otherEntry, otherComponent),
-            homeFavoriteCategories(reordered, available))
-        assertEquals(updated.pinnedEntryKinds.toSet(), reordered.pinnedEntryKinds.toSet())
-        assertEquals(updated.pinnedRootKinds.toSet(), reordered.pinnedRootKinds.toSet())
-        assertEquals("ENTRY:OPEN", homeFavoriteKey(entry))
-        assertEquals("COMPONENT:WIDGET", homeFavoriteKey(component))
-    }
-
-    @Test fun removingHomeComponentFavoriteKeepsOtherPinnedCategoriesIntact() {
-        val available: List<CleanupCategoryId> = listOf(
-            CleanupCategoryId.Entry(IntentKind.OPEN),
-            CleanupCategoryId.Root(CleanupKind.WIDGET),
-        )
-        val prefs = UiPreferences(
-            pinnedEntryKinds = listOf(IntentKind.OPEN, IntentKind.SHARE),
-            pinnedRootKinds = listOf(CleanupKind.WIDGET, CleanupKind.TILE),
-        )
-        val updated = updateHomeFavorites(prefs, emptyList(), available).normalized()
-        assertEquals(listOf(IntentKind.SHARE), updated.pinnedEntryKinds)
-        assertEquals(listOf(CleanupKind.TILE), updated.pinnedRootKinds)
-        assertTrue(homeFavoriteCategories(updated, available).isEmpty())
-        assertEquals(emptyList<String>(), updated.homePinnedCategoryOrder)
-    }
-
-    @Test fun homePresetsOnlyStageIntendedModeSelections() {
-        val supported = setOf("OPEN", "SHARE", "DIRECT_SHARE")
-        val previouslyDisabled = setOf("SHARE", "LEGACY")
-        assertEquals(setOf("LEGACY"), modesPresetSelection(
-            ModesQuickPreset.ENABLE_ALL, supported, previouslyDisabled))
-        assertEquals(setOf("OPEN", "SHARE", "DIRECT_SHARE", "LEGACY"),
-            modesPresetSelection(ModesQuickPreset.DISABLE_ALL, supported, previouslyDisabled))
-        assertEquals(3, modesDifferenceCount(
-            previouslyDisabled, setOf("OPEN", "SHARE", "DIRECT_SHARE")))
-        // A preset is only a computed draft; the original set is unchanged.
-        assertEquals(setOf("SHARE", "LEGACY"), previouslyDisabled)
-    }
-
-    @Test fun modeManagementFiltersMatchDraftStateAndSearch() {
-        assertTrue(modesViewMatches(ModesViewFilter.ALL, false, "", "Open"))
-        assertTrue(modesViewMatches(ModesViewFilter.ENABLED, false, " op ", "Open"))
-        assertTrue(modesViewMatches(ModesViewFilter.DISABLED, true, "sha", "Share"))
-        assertFalse(modesViewMatches(ModesViewFilter.ENABLED, true, "", "Share"))
-        assertFalse(modesViewMatches(ModesViewFilter.DISABLED, false, "", "Open"))
-        assertFalse(modesViewMatches(ModesViewFilter.ALL, false, "Root", "Open"))
     }
 
     @Test fun defaultAppTypeShowsAllWithoutFiltering() {
@@ -171,22 +87,6 @@ class UiPreferencesTest {
         ))
     }
 
-    @Test fun modesIsHomeForNewAndExistingInstalls() {
-        assertEquals(UiStartPage.SURFACES, UiPreferences().startPage)
-        assertEquals("SURFACES", UiPreferencesStore.upgradedStartPage(null))
-        assertEquals("SURFACES", UiPreferencesStore.upgradedStartPage("CLEANUP"))
-        assertEquals("SURFACES", UiPreferencesStore.upgradedStartPage("SURFACES"))
-        assertEquals("ORDERING", UiPreferencesStore.upgradedStartPage("ORDERING"))
-        assertEquals("SETTINGS", UiPreferencesStore.upgradedStartPage("SETTINGS"))
-    }
-
-    @Test fun openingPageMapsToExistingDestinations() {
-        assertEquals(Destination.RULES, UiStartPage.CLEANUP.destination())
-        assertEquals(Destination.PRIORITY, UiStartPage.ORDERING.destination())
-        assertEquals(Destination.SURFACES, UiStartPage.SURFACES.destination())
-        assertEquals(Destination.SETTINGS, UiStartPage.SETTINGS.destination())
-    }
-
     @Test fun proactiveScanSettingsHaveSafeDefaultsAndBoundedCache() {
         val defaults = UiPreferences()
         assertEquals(UiProactiveScanMode.ON_SCAN, defaults.proactiveScanMode)
@@ -238,5 +138,115 @@ class UiPreferencesTest {
             lastAttemptElapsedMs = 170_000L, busy = false,
             scanMode = UiScanMode.EVERY_ENTRY
         ))
+    }
+
+    @Test fun customAccentAndRoleOverridesNormalizeToValidRolesAndHex() {
+        val preferences = UiPreferences(
+            customAccentHex = "2859AB",
+            colorOverrides = mapOf(
+                "buttonBackground" to "#123456",
+                "dark_navigationText" to "#abcdef",
+                "unknownRole" to "#123456",
+                "dark_unknownRole" to "#123456",
+                "buttonText" to "#12345",
+                "buttonOutline" to "#GGGGGG",
+            )
+        ).normalized()
+        assertEquals(UiColorOverrides.DEFAULT_ACCENT_HEX, preferences.customAccentHex)
+        assertEquals(
+            mapOf("buttonBackground" to "#123456", "dark_navigationText" to "#abcdef"),
+            preferences.colorOverrides,
+        )
+        assertEquals("#2859AB", UiPreferences(customAccentHex = "#2859AB").normalized().customAccentHex)
+        assertEquals("#0A1B2C", UiPreferences(customAccentHex = "#0A1B2C").normalized().customAccentHex)
+    }
+
+    @Test fun pinnedAppsAreFilteredDeduplicatedAndCappedInOrder() {
+        val normalized = UiPreferences(
+            pinnedApps = listOf(
+                "com.example.b", " ", "", "com.example.b", "bad,package",
+                "x".repeat(256), "com.example.a",
+            )
+        ).normalized().pinnedApps
+        assertEquals(listOf("com.example.b", "com.example.a"), normalized)
+
+        val capped = UiPreferences(
+            pinnedApps = (1..250).map { "com.example.app$it" }
+        ).normalized().pinnedApps
+        assertEquals(200, capped.size)
+        assertEquals("com.example.app1", capped.first())
+        assertEquals("com.example.app200", capped.last())
+
+        // Pinned apps travel through backups; the retired app_sort key still validates old archives.
+        assertTrue("pinned_apps" in UiPreferencesStore.backupKeys)
+        assertTrue("app_sort" in UiPreferencesStore.backupKeys)
+        // The retired pinned-category keys still validate old archives after the page removal.
+        assertTrue("pinned_entry_kinds" in UiPreferencesStore.backupKeys)
+        assertTrue("pinned_root_kinds" in UiPreferencesStore.backupKeys)
+        assertTrue("home_pinned_category_order" in UiPreferencesStore.backupKeys)
+    }
+
+    @Test fun backupEnvelopeDeclaresTheCustomAccentAndOverrideKeys() {
+        // The whole-preferences backup must carry both colour settings, or restoring an
+        // archive silently drops the custom accent and every per-role light/dark override.
+        assertTrue(UiColorOverrides.CUSTOM_ACCENT_KEY in UiPreferencesStore.backupKeys)
+        assertTrue(UiColorOverrides.OVERRIDES_KEY in UiPreferencesStore.backupKeys)
+        assertEquals("custom_accent_hex", UiColorOverrides.CUSTOM_ACCENT_KEY)
+        assertEquals("color_overrides", UiColorOverrides.OVERRIDES_KEY)
+    }
+
+    @Test fun everyRoleRoundTripsThroughTheSharedColourOverrideContract() {
+        val overrides = UiColorRoles.keys.flatMap { role ->
+            listOf(role to "#102030", "dark_$role" to "#405060")
+        }.toMap()
+        UiColorOverrides.requireValid(overrides)
+        // Persisted, exported and re-imported values must survive unchanged.
+        val restored = UiPreferences(colorOverrides = overrides).normalized().colorOverrides
+        assertEquals(overrides, restored)
+        assertEquals(UiColorRoles.keys.size * 2, restored.size)
+        assertEquals("#405060", restored["dark_navigationText"])
+    }
+
+    @Test fun malformedColourEntriesAreRejectedOnImportAndFilteredOnLoad() {
+        fun rejected(entries: Map<String, String>) = try {
+            UiColorOverrides.requireValid(entries); false
+        } catch (_: IllegalArgumentException) {
+            true
+        }
+        assertTrue(rejected(mapOf("buttonText" to "#12345")))
+        assertTrue(rejected(mapOf("buttonText" to "red")))
+        assertTrue(rejected(mapOf("notARole" to "#123456")))
+        assertTrue(rejected(mapOf("dark_notARole" to "#123456")))
+        assertFalse(rejected(mapOf("dark_buttonText" to "#00FF7F")))
+        assertFalse(rejected(emptyMap()))
+        assertFalse(rejected(UiColorRoles.keys.associateWith { "#123456" }))
+
+        // Loading an older or hand-edited file drops the bad entries instead of failing.
+        val loaded = UiPreferences(
+            colorOverrides = mapOf(
+                "buttonText" to "#123456",
+                "notARole" to "#123456",
+                "buttonOutline" to "not-a-colour",
+            )
+        ).normalized()
+        assertEquals(mapOf("buttonText" to "#123456"), loaded.colorOverrides)
+    }
+
+    @Test fun colourOverrideCapacityBoundStopsMalformedArchives() {
+        val oversized = (0..UiColorOverrides.MAX_ENTRIES).associate { index ->
+            "dark_buttonText$index" to "#123456"
+        }
+        try {
+            UiColorOverrides.requireValid(oversized)
+            fail("oversized colour override set must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+        assertEquals(0, UiColorOverrides.normalized(oversized).size)
+    }
+
+    @Test fun legacySearchHistoryKeyStaysBackupCompatible() {
+        // The search overlay is gone; an old snapshot carrying its history still validates.
+        assertTrue("search_history" in UiPreferencesStore.backupKeys)
     }
 }

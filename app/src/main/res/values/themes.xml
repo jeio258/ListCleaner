@@ -1,6 +1,15 @@
 <resources>
+    <!--
+      The window background must match the first Compose frame, otherwise the system paints its
+      own window (white here) between process start and the first frame and the user sees a white
+      flash. V2Theme.background is #F8FAFC in light and #0F172A in dark; these colors mirror it.
+      Keep them in sync with V2Theme.kt.
+    -->
+    <color name="window_background">#F8FAFC</color>
+
     <style name="Theme.ListCleaner" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/window_background</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>

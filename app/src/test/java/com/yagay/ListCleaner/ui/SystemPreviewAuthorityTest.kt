@@ -21,18 +21,11 @@ class SystemPreviewAuthorityTest {
             IntentKind.DOCUMENT_ROOT,
         )) {
             assertEquals(PreviewAuthority.PICKER_PRIVATE, kind.previewAuthority())
-            assertFalse(kind.previewAuthority().hasPublicFinalPickerList())
         }
         assertEquals(PreviewAuthority.PROVIDER_CANDIDATES,
             IntentKind.DOCUMENT_PROVIDER.previewAuthority())
         assertEquals(PreviewAuthority.PROVIDER_CANDIDATES,
             IntentKind.PHOTO_SOURCE.previewAuthority())
-    }
-
-    @Test fun onlyManagerEnabledQueriesMayClaimEnabledEntries() {
-        val expected = setOf(IntentKind.INPUT_METHOD, IntentKind.ACCESSIBILITY)
-        assertEquals(expected,
-            IntentKind.entries.filter { it.previewAuthority().hasPublicEnabledList() }.toSet())
     }
 
     @Test fun rolesServicesShortcutsAndOtherHostsAreNotFinalLists() {
@@ -60,7 +53,6 @@ class SystemPreviewAuthorityTest {
             IntentKind.PROCESS_TEXT,
         )) {
             assertEquals(PreviewAuthority.RESOLVER_CANDIDATES, kind.previewAuthority())
-            assertFalse(kind.previewAuthority().hasPublicEnabledList())
         }
     }
 

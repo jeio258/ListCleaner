@@ -6,8 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.yagay.ListCleaner.domain.AppTypeFilter
-import com.yagay.ListCleaner.domain.IntentKind
-import com.yagay.ListCleaner.domain.isSelectableEntryKind
 import com.yagay.ListCleaner.data.CleanupKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,8 +18,14 @@ internal enum class UiListStyle { ORIGINAL, GROUPED }
  */
 internal enum class UiHomeLayout { CATEGORY_CARDS, CLASSIC_LIST }
 internal enum class UiAccent { DYNAMIC, BLUE, GREEN, PURPLE, CUSTOM }
-internal enum class UiStartPage { CLEANUP, ORDERING, SURFACES, SETTINGS }
-internal enum class UiAppSort { SELECTED_FIRST, NAME, PACKAGE }
+/** Selection-state filter shared by every cleanup list and the persisted default. */
+enum class UiFilter {
+    ALL,
+    HIDE_SELECTED,
+    SHOW_SELECTED,
+    LOCKED
+}
+
 internal enum class UiScanMode { SMART, MANUAL, EVERY_ENTRY }
 /** Applies to proactive read-only ShortcutService discovery, not passive Hooks. */
 internal enum class UiProactiveScanMode { ON_SCAN, MANUAL_ONLY, OFF }
@@ -32,28 +36,65 @@ internal enum class UiProbeDefaultScenario { SYSTEM, TEXT, IMAGE, PDF, LAST_USED
 enum class UiDiagnosticsLevel { SUMMARY, FULL }
 internal enum class UiComponentRefresh { CHANGED_ONLY, FULL }
 
+private val hexColorPattern = Regex("#[0-9a-fA-F]{6}")
+
+/**
+ * Bounded search history: recent first, trimmed, deduplicated and capped so the
+ * whole-preferences backup envelope keeps a fixed, small size.
+ */
+private const val KEY_SEARCH_HISTORY = "search_history"
+
+/** One rule for runtime overrides, the Settings palette editor and backup round-trips. */
+internal fun isColorOverrideRole(key: String): Boolean =
+    key in UiColorRoles.keys || (key.startsWith("dark_") && key.removePrefix("dark_") in UiColorRoles.keys)
+
+internal fun isHexColor(value: String): Boolean = value.matches(hexColorPattern)
+
+/**
+ * Custom accent and per-role colour overrides, shared by persistence, the whole-preferences
+ * backup envelope and the runtime normalizer so all three accept exactly the same values.
+ * Roles are the light keys of [UiColorRoles] and their `dark_` variants; values are `#rrggbb`.
+ */
+internal object UiColorOverrides {
+    const val CUSTOM_ACCENT_KEY = "custom_accent_hex"
+    /** Nested object in the backup envelope: role key to `#rrggbb`.
+     * A nested object (not a `role=hex` string) keeps both sides unambiguous.
+     */
+    const val OVERRIDES_KEY = "color_overrides"
+    const val DEFAULT_ACCENT_HEX = "#2859AB"
+    /** Every light and dark role is 18 entries; the bound only guards malformed archives. */
+    const val MAX_ENTRIES = 64
+
+    /** Unknown roles and non-`#rrggbb` values are dropped, never stored. */
+    fun normalized(entries: Map<String, String>): Map<String, String> =
+        entries.filter { (role, hex) -> isColorOverrideRole(role) && isHexColor(hex) }
+
+    /** Import rejects malformed values instead of silently dropping them. */
+    fun requireValid(entries: Map<String, String>) {
+        require(entries.size <= MAX_ENTRIES && normalized(entries).size == entries.size) {
+            "Invalid colour override entry"
+        }
+    }
+
+    fun normalizedAccent(hex: String): String = hex.takeIf(::isHexColor) ?: DEFAULT_ACCENT_HEX
+}
+
 internal data class UiPreferences(
     val density: UiDensity = UiDensity.STANDARD,
     val listStyle: UiListStyle = UiListStyle.ORIGINAL,
     val accent: UiAccent = UiAccent.DYNAMIC,
-    val customAccentHex: String = "#2859AB",
+    val customAccentHex: String = UiColorOverrides.DEFAULT_ACCENT_HEX,
     val colorOverrides: Map<String, String> = emptyMap(),
     val homeLayout: UiHomeLayout = UiHomeLayout.CLASSIC_LIST,
     val cardRadius: Int = 20,
     val buttonHeight: Int = 40,
     val appIconSize: Int = 36,
     val listRowHeight: Int = 60,
-    val startPage: UiStartPage = UiStartPage.SURFACES,
-    val appSort: UiAppSort = UiAppSort.SELECTED_FIRST,
     val defaultFilter: UiFilter = UiFilter.ALL,
     val defaultAppType: AppTypeFilter = AppTypeFilter.ALL,
-    val pinnedEntryKinds: List<IntentKind> = emptyList(),
-    val pinnedRootKinds: List<CleanupKind> = emptyList(),
-    /** Cross-type home order only; membership remains in pinnedEntryKinds/pinnedRootKinds. */
-    val homePinnedCategoryOrder: List<String> = emptyList(),
-    val pinnedManagedSurfaces: List<String> = emptyList(),
+    /** Manually pinned app packages, kept in the exact order the list displays them. */
+    val pinnedApps: List<String> = emptyList(),
     val disabledRootKinds: Set<CleanupKind> = emptySet(),
-    val disabledManagedSurfaces: Set<String> = emptySet(),
     val rememberFilters: Boolean = false,
     val openHelpByDefault: Boolean = false,
     val homeColumns: Int = 2,
@@ -88,18 +129,12 @@ internal data class UiPreferences(
         // Legacy GROUPED and CATEGORY_CARDS remain readable only for migration.
         // All active screens render one flat list; stored values do not fork UI.
         listStyle = UiListStyle.ORIGINAL,
-        pinnedEntryKinds = pinnedEntryKinds.filter { it.isSelectableEntryKind() }.distinct().take(16),
-        pinnedRootKinds = pinnedRootKinds.distinct().take(CleanupKind.entries.size),
-        homePinnedCategoryOrder = homePinnedCategoryOrder.filter { key ->
-            (key.startsWith("ENTRY:") && IntentKind.entries.any { it.name == key.removePrefix("ENTRY:") }) ||
-                (key.startsWith("COMPONENT:") && CleanupKind.entries.any { it.name == key.removePrefix("COMPONENT:") })
-        }.distinct().take(40),
-        pinnedManagedSurfaces = pinnedManagedSurfaces.filter { it in setOf("SETTINGS_APPS", "NOTIFICATIONS") }.distinct(),
+        pinnedApps = pinnedApps.filter { it.isNotBlank() && it.length <= 255 && ',' !in it }
+            .distinct().take(200),
         disabledRootKinds = disabledRootKinds.intersect(CleanupKind.entries.toSet()),
-        disabledManagedSurfaces = disabledManagedSurfaces.intersect(setOf("SETTINGS_APPS", "NOTIFICATIONS")),
         homeLayout = UiHomeLayout.CLASSIC_LIST,
-        colorOverrides = colorOverrides.filter { (key, hex) -> (key in UiColorRoles.keys || (key.startsWith("dark_") && key.removePrefix("dark_") in UiColorRoles.keys)) && hex.matches(Regex("#[0-9a-fA-F]{6}")) },
-        customAccentHex = customAccentHex.takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) } ?: "#2859AB",
+        colorOverrides = UiColorOverrides.normalized(colorOverrides),
+        customAccentHex = UiColorOverrides.normalizedAccent(customAccentHex),
         cardRadius = cardRadius.coerceIn(0, 32),
         buttonHeight = buttonHeight.coerceIn(36, 64),
         appIconSize = appIconSize.coerceIn(28, 56),
@@ -112,7 +147,7 @@ internal data class UiPreferences(
         fontScalePercent = fontScalePercent.coerceIn(80, 140),
         layoutSpacingPercent = layoutSpacingPercent.coerceIn(70, 150),
         appTitleLines = appTitleLines.coerceIn(1, 3),
-        appSubtitleLines = appSubtitleLines.coerceIn(1, 3)
+        appSubtitleLines = appSubtitleLines.coerceIn(1, 3),
     )
 }
 
@@ -132,26 +167,6 @@ internal object UiPreferencesRuntime {
 /** Persist user-facing UI defaults independently from data rules and module config. */
 internal object UiPreferencesStore {
     private const val FILE = "ui_preferences_v1"
-    private const val LEGACY_MANAGED_MIGRATED = "managed_disable_runtime_migrated_v1"
-
-    /** Read old UI-only switches once, without affecting other Android user spaces. */
-    fun legacyManagedDisableMigration(context: Context): Set<com.yagay.ListCleaner.domain.SurfaceKind> {
-        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(LEGACY_MANAGED_MIGRATED, false)) return emptySet()
-        return prefs.getString("disabled_managed_surfaces", null).orEmpty().split(',')
-            .mapNotNull { name -> when (name) {
-                "SETTINGS_APPS" -> com.yagay.ListCleaner.domain.SurfaceKind.SETTINGS_APPS
-                "NOTIFICATIONS" -> com.yagay.ListCleaner.domain.SurfaceKind.NOTIFICATION_SHADE
-                else -> null
-            } }.toSet()
-    }
-
-    /** Called only after the new synchronized policy accepts the migrated values. */
-    fun finishManagedDisableMigration(context: Context) {
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putBoolean(LEGACY_MANAGED_MIGRATED, true).apply()
-    }
-
     private fun <T : Enum<T>> stored(name: String?, values: Array<T>, fallback: T): T =
         values.firstOrNull { it.name == name } ?: fallback
 
@@ -161,13 +176,6 @@ internal object UiPreferencesStore {
     /** Legacy layout names remain readable in backups but resolve to one list. */
     internal fun upgradedListLayout(saved: UiHomeLayout, alreadyUpgraded: Boolean): UiHomeLayout =
         UiHomeLayout.CLASSIC_LIST
-
-    /** Modes is the new home. Keep explicitly chosen Ordering/Settings pages. */
-    internal fun upgradedStartPage(saved: String?): String =
-        when (saved) {
-            null, UiStartPage.CLEANUP.name -> UiStartPage.SURFACES.name
-            else -> saved
-        }
 
     /** Undo the legacy user-only default without changing explicit system-only choices. */
     internal fun upgradedDefaultAppType(saved: String?): String? =
@@ -188,15 +196,6 @@ internal object UiPreferencesStore {
             }
             editor.putBoolean("default_all_apps_v2", true).apply()
         }
-        // Move existing installs off the previous Cleanup home once. Users can
-        // still select any start page in Settings after this migration.
-        if (!p.getBoolean("modes_home_default_v1", false)) {
-            val previous = p.getString("start_page", null)
-            val upgraded = upgradedStartPage(previous)
-            val editor = p.edit()
-            if (previous != upgraded) editor.putString("start_page", upgraded)
-            editor.putBoolean("modes_home_default_v1", true).apply()
-        }
         val migrationKey = "direct_list_default_v3"
         val migrated = p.getBoolean(migrationKey, false)
         val savedLayout = stored(p.getString("home_layout", null),
@@ -210,9 +209,10 @@ internal object UiPreferencesStore {
             density = stored(p.getString("density", null), UiDensity.entries.toTypedArray(), defaults.density),
             listStyle = stored(p.getString("list_style", null), UiListStyle.entries.toTypedArray(), defaults.listStyle),
             accent = stored(p.getString("accent", null), UiAccent.entries.toTypedArray(), defaults.accent),
-            customAccentHex = p.getString("custom_accent_hex", defaults.customAccentHex) ?: defaults.customAccentHex,
+            customAccentHex = p.getString(UiColorOverrides.CUSTOM_ACCENT_KEY, defaults.customAccentHex)
+                ?: defaults.customAccentHex,
             colorOverrides = runCatching {
-                val saved = JSONObject(p.getString("color_overrides", "{}") ?: "{}")
+                val saved = JSONObject(p.getString(UiColorOverrides.OVERRIDES_KEY, "{}") ?: "{}")
                 saved.keys().asSequence().associateWith { saved.optString(it) }
             }.getOrDefault(emptyMap()),
             homeLayout = resolvedLayout,
@@ -220,17 +220,11 @@ internal object UiPreferencesStore {
             buttonHeight = p.getInt("button_height", defaults.buttonHeight),
             appIconSize = p.getInt("app_icon_size", defaults.appIconSize),
             listRowHeight = p.getInt("list_row_height", defaults.listRowHeight),
-            startPage = stored(p.getString("start_page", null), UiStartPage.entries.toTypedArray(), defaults.startPage),
-            appSort = stored(p.getString("app_sort", null), UiAppSort.entries.toTypedArray(), defaults.appSort),
             defaultFilter = stored(p.getString("default_filter", null), UiFilter.entries.toTypedArray(), defaults.defaultFilter),
             defaultAppType = stored(p.getString("default_app_type", null), AppTypeFilter.entries.toTypedArray(), defaults.defaultAppType),
-            pinnedEntryKinds = storedKinds(p.getString("pinned_entry_kinds", null), IntentKind.entries.toTypedArray()),
-            pinnedRootKinds = storedKinds(p.getString("pinned_root_kinds", null), CleanupKind.entries.toTypedArray()),
-            homePinnedCategoryOrder = p.getString("home_pinned_category_order", "").orEmpty()
+            pinnedApps = p.getString("pinned_apps", "").orEmpty()
                 .split(',').filter { it.isNotBlank() },
-            pinnedManagedSurfaces = p.getString("pinned_managed_surfaces", null).orEmpty().split(',').filter { it in setOf("SETTINGS_APPS", "NOTIFICATIONS") }.distinct(),
             disabledRootKinds = storedKinds(p.getString("disabled_root_kinds", null), CleanupKind.entries.toTypedArray()).toSet(),
-            disabledManagedSurfaces = p.getString("disabled_managed_surfaces", null).orEmpty().split(',').filter { it in setOf("SETTINGS_APPS", "NOTIFICATIONS") }.toSet(),
             rememberFilters = p.getBoolean("remember_filters", defaults.rememberFilters),
             openHelpByDefault = p.getBoolean("help_default", defaults.openHelpByDefault),
             homeColumns = p.getInt("home_columns", defaults.homeColumns),
@@ -269,23 +263,17 @@ internal object UiPreferencesStore {
             .putString("density", safe.density.name)
             .putString("list_style", safe.listStyle.name)
             .putString("accent", safe.accent.name)
-            .putString("custom_accent_hex", safe.customAccentHex)
-            .putString("color_overrides", JSONObject(safe.colorOverrides).toString())
+            .putString(UiColorOverrides.CUSTOM_ACCENT_KEY, safe.customAccentHex)
+            .putString(UiColorOverrides.OVERRIDES_KEY, JSONObject(safe.colorOverrides).toString())
             .putString("home_layout", safe.homeLayout.name)
             .putInt("card_radius", safe.cardRadius)
             .putInt("button_height", safe.buttonHeight)
             .putInt("app_icon_size", safe.appIconSize)
             .putInt("list_row_height", safe.listRowHeight)
-            .putString("start_page", safe.startPage.name)
-            .putString("app_sort", safe.appSort.name)
             .putString("default_filter", safe.defaultFilter.name)
             .putString("default_app_type", safe.defaultAppType.name)
-            .putString("pinned_entry_kinds", safe.pinnedEntryKinds.joinToString(",") { it.name })
-            .putString("pinned_root_kinds", safe.pinnedRootKinds.joinToString(",") { it.name })
-            .putString("home_pinned_category_order", safe.homePinnedCategoryOrder.joinToString(","))
-            .putString("pinned_managed_surfaces", safe.pinnedManagedSurfaces.joinToString(","))
+            .putString("pinned_apps", safe.pinnedApps.joinToString(","))
             .putString("disabled_root_kinds", safe.disabledRootKinds.joinToString(",") { it.name })
-            .putString("disabled_managed_surfaces", safe.disabledManagedSurfaces.joinToString(","))
             .putBoolean("remember_filters", safe.rememberFilters)
             .putBoolean("help_default", safe.openHelpByDefault)
             .putInt("home_columns", safe.homeColumns)
@@ -318,26 +306,6 @@ internal object UiPreferencesStore {
         UiPreferencesRuntime.apply(safe)
     }
 
-    fun recordProbeScenario(context: Context, scenario: SystemProbeScenario) {
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putString("last_probe_scenario", scenario.name).apply()
-    }
-
-    fun initialProbeScenario(context: Context, kind: com.yagay.ListCleaner.domain.IntentKind): SystemProbeScenario {
-        val options = availableProbeScenarios(kind)
-        val requested = when (UiPreferencesRuntime.current.probeDefaultScenario) {
-            UiProbeDefaultScenario.SYSTEM -> null
-            UiProbeDefaultScenario.TEXT -> SystemProbeScenario.TEXT
-            UiProbeDefaultScenario.IMAGE -> SystemProbeScenario.IMAGE
-            UiProbeDefaultScenario.PDF -> SystemProbeScenario.PDF
-            UiProbeDefaultScenario.LAST_USED -> stored(
-                context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-                    .getString("last_probe_scenario", null),
-                SystemProbeScenario.entries.toTypedArray(), SystemProbeScenario.TEXT)
-        }
-        return requested?.takeIf { it in options } ?: defaultProbeScenario(kind)
-    }
-
     /** Last-used values belong to individual pages and never overwrite configured defaults. */
     private fun pageKey(page: String, field: String): String {
         require(page in setOf("rules", "priority", "components") ||
@@ -361,14 +329,6 @@ internal object UiPreferencesStore {
     internal fun appTypePreferencePage(page: String): String =
         if (page == "priority") "rules" else page
 
-    fun initialAppType(context: Context, page: String): AppTypeFilter {
-        val current = UiPreferencesRuntime.current
-        if (!current.rememberFilters) return current.defaultAppType
-        return stored(context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .getString(pageKey(appTypePreferencePage(page), "app_type"), null),
-            AppTypeFilter.entries.toTypedArray(), current.defaultAppType)
-    }
-
     fun rememberFilter(context: Context, filter: UiFilter, page: String = "rules") {
         if (UiPreferencesRuntime.current.rememberFilters) {
             context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -376,20 +336,12 @@ internal object UiPreferencesStore {
         }
     }
 
-    fun rememberAppType(context: Context, appType: AppTypeFilter, page: String = "rules") {
-        if (UiPreferencesRuntime.current.rememberFilters) {
-            context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-                .putString(pageKey(appTypePreferencePage(page), "app_type"), appType.name)
-                .apply()
-        }
-    }
-
-    private val backupTextKeys = setOf("density", "accent", "home_layout", "start_page", "app_sort", "default_filter",
-        "pinned_entry_kinds", "pinned_root_kinds", "pinned_managed_surfaces", "home_pinned_category_order", "disabled_root_kinds", "disabled_managed_surfaces",
+    private val backupTextKeys = setOf("density", "accent", UiColorOverrides.CUSTOM_ACCENT_KEY, "home_layout", "app_sort", "default_filter",
+        "pinned_entry_kinds", "pinned_root_kinds", "home_pinned_category_order", "pinned_apps", "disabled_root_kinds",
         "default_app_type", "scan_mode", "proactive_scan_mode",
         "candidate_source", "component_start", "preview_default", "probe_default_scenario",
         "diagnostics_level", "component_refresh", "last_probe_scenario", "last_filter_rules", "last_filter_priority", "last_filter_components",
-        "last_app_type_rules", "last_app_type_priority", "last_app_type_components")
+        "last_app_type_rules", "last_app_type_priority", "last_app_type_components", KEY_SEARCH_HISTORY)
     private val backupIntKeys = setOf("card_radius", "button_height", "app_icon_size", "list_row_height",
         "home_columns", "scan_cache_minutes", "scan_retry_seconds", "proactive_cache_minutes",
         "history_visibility_days", "font_scale_percent", "layout_spacing_percent",
@@ -397,23 +349,28 @@ internal object UiPreferencesStore {
     private val backupBoolKeys = setOf("remember_filters", "help_default", "app_link_enrichment",
         "proactive_direct_share", "proactive_shortcut_items", "shortcut_history",
         "show_app_icons", "show_package_names", "remember_page_search", "expand_first_app", "drag_haptics")
+    /** Nested JSON object so role keys and hex values survive the backup envelope unchanged. */
+    private const val COLOR_OVERRIDES_KEY = UiColorOverrides.OVERRIDES_KEY
+
+    /** Color mode lives in the separate appearance store but travels inside this envelope. */
+    private const val APPEARANCE_COLOR_MODE_KEY = "appearance_color_mode"
+
+    /** Every key [exportSnapshot] can emit and [validateSnapshot] accepts. */
+    internal val backupKeys: Set<String> =
+        backupTextKeys + backupIntKeys + backupBoolKeys + COLOR_OVERRIDES_KEY + APPEARANCE_COLOR_MODE_KEY
 
     fun exportSnapshot(context: Context): JSONObject {
         val v = read(context)
         val snapshot = JSONObject()
         snapshot.put("density", v.density.name)
         snapshot.put("accent", v.accent.name)
+        snapshot.put(UiColorOverrides.CUSTOM_ACCENT_KEY, v.customAccentHex)
+        snapshot.put(COLOR_OVERRIDES_KEY, JSONObject(v.colorOverrides))
         snapshot.put("home_layout", v.homeLayout.name)
-        snapshot.put("start_page", v.startPage.name)
-        snapshot.put("app_sort", v.appSort.name)
         snapshot.put("default_filter", v.defaultFilter.name)
         snapshot.put("default_app_type", v.defaultAppType.name)
-        snapshot.put("pinned_entry_kinds", v.pinnedEntryKinds.joinToString(",") { it.name })
-        snapshot.put("pinned_root_kinds", v.pinnedRootKinds.joinToString(",") { it.name })
-        snapshot.put("home_pinned_category_order", v.homePinnedCategoryOrder.joinToString(","))
-        snapshot.put("pinned_managed_surfaces", v.pinnedManagedSurfaces.joinToString(","))
+        snapshot.put("pinned_apps", v.pinnedApps.joinToString(","))
         snapshot.put("disabled_root_kinds", v.disabledRootKinds.joinToString(",") { it.name })
-        snapshot.put("disabled_managed_surfaces", v.disabledManagedSurfaces.joinToString(","))
         snapshot.put("scan_mode", v.scanMode.name)
         snapshot.put("proactive_scan_mode", v.proactiveScanMode.name)
         snapshot.put("proactive_direct_share", v.proactiveDirectShare)
@@ -450,27 +407,32 @@ internal object UiPreferencesStore {
         backupTextKeys.filter { it.startsWith("last_") }.forEach { key ->
             stored.getString(key, null)?.let { snapshot.put(key, it) }
         }
-        snapshot.put("appearance_color_mode", UiAppearanceStore.readColorMode(context).name)
+        snapshot.put(APPEARANCE_COLOR_MODE_KEY, UiAppearanceStore.readColorMode(context).name)
         return snapshot
     }
 
     fun validateSnapshot(snapshot: JSONObject) {
-        require(snapshot.length() <= backupTextKeys.size + backupIntKeys.size + backupBoolKeys.size + 1)
+        require(snapshot.length() <= backupKeys.size)
         for (key in snapshot.keys()) {
             val value = snapshot.get(key)
             require(when (key) {
-                "pinned_entry_kinds" -> value is String && value.length <= 1024 &&
-                    value.split(',').filter { it.isNotBlank() }.all { name -> IntentKind.entries.any { it.name == name } }
+                UiColorOverrides.CUSTOM_ACCENT_KEY -> value is String && isHexColor(value)
+                // One shared rule for runtime overrides and imported archives.
+                COLOR_OVERRIDES_KEY -> value is JSONObject && runCatching {
+                    UiColorOverrides.requireValid(value.keys().asSequence().associateWith(value::getString))
+                }.isSuccess
                 "pinned_managed_surfaces" -> value is String && value.length <= 128 &&
                     value.split(',').filter { it.isNotBlank() }.all { it in setOf("SETTINGS_APPS", "NOTIFICATIONS") }
-                "pinned_root_kinds" -> value is String && value.length <= 256 &&
-                    value.split(',').filter { it.isNotBlank() }.all { name -> CleanupKind.entries.any { it.name == name } }
-                "home_pinned_category_order" -> value is String && value.length <= 1024 &&
-                    value.split(',').filter { it.isNotBlank() }.all { token ->
-                        (token.startsWith("ENTRY:") && IntentKind.entries.any { it.name == token.removePrefix("ENTRY:") }) ||
-                            (token.startsWith("COMPONENT:") && CleanupKind.entries.any { it.name == token.removePrefix("COMPONENT:") })
+                // Retired pinned-category keys still validate old archives; import writes them harmlessly.
+                "pinned_entry_kinds" -> value is String && value.length <= 1024
+                "pinned_root_kinds" -> value is String && value.length <= 256
+                "home_pinned_category_order" -> value is String && value.length <= 1024
+                "pinned_apps" -> value is String && value.length <= 8192 &&
+                    value.split(',').filter { it.isNotBlank() }.let { tokens ->
+                        tokens.size <= 200 && tokens.all { it.length <= 255 }
                     }
-                in backupTextKeys, "appearance_color_mode" -> value is String && value.length <= 256
+                KEY_SEARCH_HISTORY -> value is String && value.length <= 2048
+                in backupTextKeys, APPEARANCE_COLOR_MODE_KEY -> value is String && value.length <= 256
                 in backupIntKeys -> value is Number && value.toInt() in -1000..10000
                 in backupBoolKeys -> value is Boolean
                 else -> false
@@ -481,10 +443,14 @@ internal object UiPreferencesStore {
     fun importSnapshot(context: Context, snapshot: JSONObject) {
         validateSnapshot(snapshot)
         val editor = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-        (backupTextKeys + backupIntKeys + backupBoolKeys).forEach { editor.remove(it) }
+        // Reset every backed-up preference first so a missing key restores its default. The
+        // appearance colour mode lives in another store and is rewritten below instead.
+        (backupKeys - APPEARANCE_COLOR_MODE_KEY).forEach { editor.remove(it) }
         for (key in snapshot.keys()) {
             when (key) {
-                "appearance_color_mode" ->
+                COLOR_OVERRIDES_KEY ->
+                    editor.putString(COLOR_OVERRIDES_KEY, snapshot.getJSONObject(COLOR_OVERRIDES_KEY).toString())
+                APPEARANCE_COLOR_MODE_KEY ->
                     UiAppearanceStore.writeColorMode(context, UiColorMode.fromStored(snapshot.getString(key)))
                 in backupTextKeys -> editor.putString(key, snapshot.getString(key))
                 in backupIntKeys -> editor.putInt(key, snapshot.getInt(key))
@@ -501,9 +467,3 @@ internal object UiPreferencesStore {
     }
 }
 
-internal fun UiStartPage.destination(): Destination = when (this) {
-    UiStartPage.CLEANUP -> Destination.RULES
-    UiStartPage.ORDERING -> Destination.PRIORITY
-    UiStartPage.SURFACES -> Destination.SURFACES
-    UiStartPage.SETTINGS -> Destination.SETTINGS
-}
