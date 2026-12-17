@@ -1,42 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="entry_help_title">入口说明</string>
-    <string name="entry_rules_general_help">入口清理过滤 Android 或应用查询到的候选。“隐藏已选”隐藏勾选项，“只显示已选”只保留勾选项，“全部显示”暂不执行候选过滤。每个分类可在“控制 → 清理管理 → 入口清理”继承或单独设置清理方式。勾选更改须确认“应用更改”才保存；不会设置默认应用、卸载应用或真实禁用组件。需要修改组件启用状态时，在“清理”页面切换“组件”并使用 Root。</string>
-    <string name="entry_system_safety_note">这些系统管理类入口只过滤普通应用发起的符合条件的候选查询；为安全起见，system/特权 UID 查询保持原样，因此系统设置页里的服务列表不保证随规则隐藏。勾选不会授予/撤销权限，不会启用/停用服务，也不会修改系统默认项。</string>
 
-    <string name="intent_desc_share">普通 ACTION_SEND 分享时出现的应用和组件。勾选只影响分享候选是否显示，不会修改目标应用本身。</string>
-    <string name="intent_desc_share_multiple">ACTION_SEND_MULTIPLE 一次分享多个项目时的候选，不限定必须是文件；与普通单项分享分开管理。</string>
-    <string name="intent_desc_direct_share">Direct Share 联系人、会话及分享快捷方式候选可来自运行时 Hook 观察、只读主动发现或历史记录；主动发现不保证它出现在当前分享面板。规则过滤匹配的分享目标，不会删除联系人或聊天记录。</string>
-    <string name="intent_desc_send_to">处理 ACTION_SENDTO 的候选，主动探测 mailto、sms、smsto、mms、mmsto。用于清理普通“打开方式”可能扫描不到的邮件和消息入口。</string>
-    <string name="intent_desc_open">文件、MIME 类型、scheme 及自定义文件类型的“打开方式”候选。勾选只改变哪些匹配入口会被展示。</string>
-    <string name="intent_desc_browser">HTTP / HTTPS 网页链接的浏览器候选。这里只清理候选，不会修改 Android 当前默认浏览器。</string>
-    <string name="intent_desc_deep_link">HTTP / HTTPS App Link 和网页域名处理入口。这里只管理网页应用链接，不代表所有自定义 scheme；不会修改系统链接验证状态。</string>
-    <string name="intent_desc_dial">处理 ACTION_DIAL / tel: 的拨号候选。清理候选不会修改当前默认拨号应用。</string>
-    <string name="intent_desc_get_content">应用通过 ACTION_GET_CONTENT 请求用户选择内容时出现的候选。系统文件选择器内部的 DocumentsProvider 由“存储提供器”单独管理。</string>
-    <string name="intent_desc_open_document">ACTION_OPEN_DOCUMENT 的处理入口。这里只清理外层打开文档候选；DocumentsUI 内部 Provider 由“存储提供器”管理。</string>
-    <string name="intent_desc_create_document">ACTION_CREATE_DOCUMENT 保存/新建文档时的处理入口。不会替用户选择或修改默认保存位置。</string>
-    <string name="intent_desc_capture_image">ACTION_IMAGE_CAPTURE 拍照时出现的相机/拍摄应用。勾选只过滤拍照候选入口。</string>
-    <string name="intent_desc_capture_video">ACTION_VIDEO_CAPTURE 录像时出现的相机/录像应用。勾选只过滤录像候选入口。</string>
-    <string name="intent_desc_record_audio">标准录音 Intent 提供的录音应用候选。勾选只过滤该候选入口。</string>
-    <string name="intent_desc_process_text">选中文字后出现的翻译、搜索、处理文本等应用/Activity。文本处理允许规则把候选全部隐藏。</string>
-    <string name="intent_desc_home">HOME + CATEGORY_HOME 返回的 Launcher 候选，归到“桌面”组。这里只过滤桌面候选，不会修改当前默认桌面。</string>
-    <string name="intent_desc_assistant">ACTION_ASSIST 返回的助手 Activity 入口，归到“操作”组。它不是完整的 Assistant Role / VoiceInteractionService 管理，也不会修改当前默认助手。</string>
-    <string name="intent_desc_launcher_shortcut">旧配置兼容枚举，现已退休；旧规则、排序和标题会在读取时自动丢弃，不再显示或执行。</string>
-    <string name="intent_desc_shortcut_item">桌面长按快捷方式候选可来自运行时 Hook 观察或只读主动扫描；主动结果不保证实际显示。主要包含已启用的 Manifest / Dynamic ShortcutInfo，不混入 Pinned-only 和 Cached 项。可按应用或子项过滤，不会删除底层 Shortcut 数据。</string>
-    <string name="intent_desc_document_provider">统一管理打开文档、保存文档、选择内容、存储提供器及文档根目录。一个应用只勾选一次，统一优先顺序适用于所有支持的入口；眼睛可分别预览系统操作。不会删除文件。</string>
-    <string name="intent_desc_document_root">原生文件选择器 DocumentsUI 左侧的第三方存储根入口。先打开一次系统文件选择器，再刷新列表识别。勾选只隐藏侧栏显示，不停用文件服务、不删除文件。修改后可能需要重启文件选择器；不兼容的厂商界面保持原状。</string>
-    <string name="intent_desc_photo_source">通过 Android CloudMediaProvider 接口识别云端照片提供者。规则仅过滤符合条件的 PackageManager 查询；系统照片选择器的特权查询可能绕过过滤。不会修改当前照片来源，也不会删除照片。</string>
-    <string name="intent_desc_input_method">普通应用查询到的 InputMethodService 候选。不会启用、停用或切换当前输入法；系统设置页列表不保证受此规则影响。</string>
-    <string name="intent_desc_autofill">普通应用查询到的 AutofillService 候选。不会启用/停用自动填充，也不会修改当前默认自动填充服务。</string>
-    <string name="intent_desc_credential_provider">已停用的 Credential Provider 入口（仅用于兼容旧备份）。ListCleaner 不再扫描、过滤或排序凭据提供程序。</string>
-    <string name="intent_desc_notification_listener">NotificationListenerService 候选。不会授予或撤销“通知使用权”，也不会改变已启用状态。</string>
-    <string name="intent_desc_accessibility">AccessibilityService 候选。不会开启/关闭无障碍，也不会改变已经授予的状态。</string>
-    <string name="intent_desc_vpn">VpnService 候选。不会连接、断开、授权 VPN，也不会设置默认 VPN。</string>
-    <string name="intent_desc_print">PrintService 候选。不会启用/停用打印服务，也不会修改打印机配置。</string>
-    <string name="intent_desc_wallpaper">WallpaperService 动态壁纸候选。不会应用、移除或修改当前壁纸。</string>
-    <string name="intent_desc_dream">DreamService 屏保候选。不会开启屏保功能，也不会选择当前屏保。</string>
-    <string name="intent_desc_nfc_hce">Host / Off-host NFC 卡模拟服务候选。不会修改 AID、支付默认项、NFC 路由，也不会启用/停用服务。</string>
-    <string name="intent_desc_call_screening">CallScreeningService 来电筛选候选。不会授予来电筛选角色、开启拦截或修改当前电话角色。</string>
-    <string name="intent_desc_edit">使用 ACTION_EDIT 的独立编辑器候选，与文件打开方式分开清理。</string>
-    <string name="intent_desc_pick">使用 ACTION_PICK 的联系人、图片等项目选择候选，与 GET_CONTENT 和文件选择器分开清理。</string>
 </resources>

@@ -1,51 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nav_rules">LSPosed</string>
-    <string name="nav_priority">优先级排序</string>
-    <string name="nav_components">Root</string>
-    <string name="nav_status">状态</string>
-    <string name="nav_settings">设置</string>
 
     <string name="common_all">全部</string>
-    <string name="common_none">暂无</string>
     <string name="common_unknown">未知</string>
     <string name="common_back">返回</string>
-    <string name="common_close">关闭</string>
     <string name="common_cancel">取消</string>
     <string name="common_save">保存</string>
-    <string name="common_delete">删除</string>
-    <string name="common_add">添加</string>
-    <string name="common_edit">编辑</string>
-    <string name="common_done">完成</string>
     <string name="common_ok">确定</string>
-    <string name="common_refresh">刷新</string>
-    <string name="common_search">搜索</string>
-    <string name="common_more">更多</string>
-    <string name="common_enable">启用</string>
-    <string name="common_disable">禁用</string>
-    <string name="common_expand">展开</string>
-    <string name="common_collapse">折叠</string>
-    <string name="common_selected">已选择</string>
-    <string name="common_not_selected">未选择</string>
 
     <string name="filter_unselected_rules">未选规则</string>
     <string name="filter_selected_rules">已选规则</string>
     <string name="filter_locked">已锁定</string>
     <string name="filter_user_apps">用户应用</string>
     <string name="filter_system_apps">系统应用</string>
-    <string name="bulk_lock_none">未锁定（会受批量操作影响）</string>
-    <string name="bulk_lock_partial">部分锁定（部分项目不受批量操作影响）</string>
-    <string name="bulk_lock_full">已锁定（不受批量操作影响）</string>
-    <string name="bulk_lock_action_lock">锁定</string>
-    <string name="bulk_lock_action_unlock">解除锁定</string>
 
-    <string name="entry_group_share">分享与发送</string>
-    <string name="entry_group_open">打开与链接</string>
-    <string name="entry_group_files">文件与媒体</string>
-    <string name="entry_group_desktop">桌面与默认应用</string>
-    <string name="entry_group_input">输入与身份服务</string>
-    <string name="entry_group_system">系统服务</string>
-    <string name="entry_group_personalization">外观与屏保</string>
 
     <string name="intent_share">分享</string>
     <string name="intent_share_multiple">多项分享</string>
@@ -81,9 +49,6 @@
     <string name="intent_nfc_hce">NFC 卡模拟</string>
     <string name="intent_call_screening">来电筛选</string>
 
-    <string name="display_hide_selected">隐藏选中</string>
-    <string name="display_show_selected">只显示选中</string>
-    <string name="display_show_all">全部显示</string>
 
     <string name="cleanup_launcher">桌面入口</string>
     <string name="cleanup_tile">磁贴</string>
@@ -122,43 +87,6 @@
     <string name="open_custom_6">自定义 6</string>
     <string name="open_custom_7">自定义 7</string>
     <string name="open_custom_8">自定义 8</string>
-    <string name="open_user_defined">用户定义</string>
-    <string name="open_desc_browser">http / https 链接</string>
-    <string name="open_desc_pdf">application/pdf</string>
-    <string name="open_desc_word">DOC / DOCX</string>
-    <string name="open_desc_excel">XLS / XLSX</string>
-    <string name="open_desc_powerpoint">PPT / PPTX</string>
-    <string name="open_desc_epub">EPUB</string>
-    <string name="open_desc_apk">APK</string>
-    <string name="open_desc_torrent">.torrent</string>
-    <string name="open_desc_markdown">text/markdown</string>
-    <string name="open_desc_csv">text/csv</string>
-    <string name="open_desc_json">application/json</string>
-    <string name="open_desc_xml">application/xml / text/xml</string>
-    <string name="open_desc_svg">image/svg+xml</string>
-    <string name="open_desc_gif">image/gif</string>
-    <string name="open_desc_image">image/*</string>
-    <string name="open_desc_video">video/*</string>
-    <string name="open_desc_audio">audio/*</string>
-    <string name="open_desc_text">text/*</string>
-    <string name="open_desc_archive">ZIP / RAR / 7Z / TAR / GZIP</string>
-    <string name="open_desc_magnet">magnet:</string>
-    <string name="open_desc_geo">geo:</string>
-    <string name="open_desc_mailto">mailto:</string>
-    <string name="open_desc_tel">tel:</string>
-    <string name="open_desc_sms">sms: / smsto:</string>
-    <string name="workspace_choose_group">选择清理分类</string>
-    <string name="workspace_choose_entry">选择需要清理的入口</string>
-    <string name="workspace_browse_all">浏览全部应用</string>
-    <string name="workspace_entry_count">%1$d 种入口</string>
-    <string name="workspace_groups">分类</string>
-    <string name="workspace_filter_options">筛选与批量操作</string>
-    <string name="workspace_components_link">Root</string>
-    <string name="workspace_rule_section">LSPosed</string>
-    <string name="workspace_browse_entries">浏览全部入口</string>
-    <string name="workspace_browse_components">浏览全部组件</string>
-    <string name="entry_cleanup_lsposed_title">LSPosed</string>
-    <string name="component_cleanup_root_title">组件管理</string>
     <string name="intent_edit">编辑方式</string>
     <string name="intent_pick">项目选择</string>
 </resources>

@@ -1,38 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="priority_unselected">Not prioritized</string>
-    <string name="priority_selected">Prioritized</string>
-    <string name="priority_intro">Apps only filters user or system apps without changing the saved order. Selecting an app prioritizes it in supported candidate menus, not as the Android default. Long-press an app row for the three-dot menu; drag the right-hand handle to reorder. Unlock a locked row before selecting it; bulk actions skip locked entries. Confirm Apply changes at the bottom to save.</string>
-    <string name="priority_drag_help">Long-press and move the right-hand drag handle to reorder a prioritized app. Releasing it only updates the pending order; confirm Apply changes at the bottom to save. Long-press the app row for the three-dot menu. Expanded apps also support Move up and Move down. Edit a component menu label through its three-dot menu; save an empty label to restore the original.</string>
-    <string name="priority_source_inherited">Current ordering source: inherited from Open · All</string>
-    <string name="priority_source_dedicated">Current ordering source: dedicated ordering for %1$s</string>
-    <string name="priority_source_none">Neither this type nor All has priority ordering</string>
-    <string name="priority_restore_inheritance">Restore inheritance from All</string>
-    <string name="priority_inheritance_help">A type without a dedicated order inherits All. The first select, deselect, drag or move action creates a pending dedicated order based on that inherited order; confirm Apply changes to save it. Restoring inheritance resumes following changes to All. Built-in and custom types behave the same way.</string>
-    <string name="priority_general_help">Priority ordering and display names are saved per entry category. Only supported categories allow ordering; vendor pickers may reorder candidates again. DocumentsUI storage roots and Settings screen savers use best-effort hooks. This does not change Android Roles, default apps, service enablement, permissions, app names, component names, or targets.</string>
-    <string name="priority_compat_disconnected">LSPosed is not connected. Changes can be saved but are not active yet.</string>
-    <string name="priority_compat_unknown_host">No resolver host is confirmed, so ordering capability is unknown on this device.</string>
-    <string name="priority_compat_vendor_path">A vendor-specific ordering path is not adapted. Ordering may work only when the AOSP path is used and pinning is not guaranteed.</string>
-    <string name="priority_compat_aosp">AOSP ordering paths are adapted. Diagnostic mode can confirm Resolver-side ORDER_DELIVERED.</string>
-    <string name="priority_process_text_note">Text candidates are ordered in query results; a source app may still reorder them itself.</string>
-    <string name="priority_hidden_saved">%1$d saved entries are temporarily hidden because they were cleaned or did not match this scan; ordering is retained.</string>
-    <string name="priority_limit_reached">This category has reached the 200-entry limit. Remove some prioritized apps before adding more.</string>
-    <string name="priority_rank">Priority #%1$d</string>
-    <string name="priority_rank_inherited">Priority #%1$d · inherited from All</string>
-    <string name="priority_not_prioritized">Not prioritized</string>
-    <string name="priority_app_summary">%1$s · %2$d components</string>
-    <string name="priority_move_up">Move up</string>
-    <string name="priority_move_down">Move down</string>
-    <string name="priority_rank_inherited_short">Priority #%1$d · inherited</string>
-    <string name="priority_empty_search">No matching apps</string>
-    <string name="priority_empty_selected">No prioritized apps to display</string>
-    <string name="priority_empty_unselected">No non-prioritized apps to display</string>
-    <string name="priority_empty_category">No sortable apps in this category</string>
-    <string name="priority_drag_target">Release to move to priority #%1$s</string>
-    <string name="component_shown_as">Shown as: %1$s</string>
-    <string name="component_edit_display_name">Edit display name</string>
-    <string name="priority_reset_confirm_title">Restore inherited sorting?</string>
-    <string name="priority_reset_confirm_body">Remove the custom priority order for this file type or domain and return to the general order? This cannot be undone automatically.</string>
-    <string name="priority_count_visible">Currently showing %1$d apps</string>
-    <string name="priority_count_scanning">Scanning candidates…</string>
 </resources>

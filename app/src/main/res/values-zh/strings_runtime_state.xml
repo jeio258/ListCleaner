@@ -5,7 +5,6 @@
     <string name="runtime_connection_lost">连接已断开；系统侧规则更新等待中，但本地管理列表仍可正常使用</string>
     <string name="runtime_lsposed_disconnected">未连接 LSPosed；系统侧规则更新等待中，但本地管理列表仍可正常使用</string>
     <string name="runtime_remote_config_too_large">远程配置过大</string>
-    <string name="runtime_legacy_rules_corrupt">远程旧规则损坏，请先从 JSON 备份恢复</string>
     <string name="runtime_recovery_available">本地配置缺失，远程配置仍存在（%1$d 条规则）。请先选择恢复或重置；尚未覆盖远程配置。</string>
     <string name="runtime_local_recovery_corrupt">本地规则配置已损坏，且没有可用的远端备份。原始数据尚未被覆盖，请导入备份或确认重置。</string>
     <string name="runtime_recovery_corrupt">远程配置无法读取或校验。未覆盖原配置；可导入备份，或确认重置。</string>

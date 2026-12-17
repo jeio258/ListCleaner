@@ -2,39 +2,7 @@
 <resources>
     <string name="app_name">List Cleaner</string>
     <string name="diagnostic_readme" translatable="true">ListCleaner diagnostic package\nThis diagnostic package is generated read-only. No command changes system state.\n\nContents:\n- app/: module state, LSPosed scope, running targets, active rules and typed OPEN configuration\n- device/: Android and build information\n- logcat/: module, framework and resolver logs, activity events, crash and buffer state\n- lsposed/: newest 12 LSPosed log files modified within 24 hours, each retaining up to 4 MiB\n- root/: Root status and installed module metadata\n\nLogcat and LSPosed logs may contain package names, paths, or user activity. Review them before sharing.\nRuntime ListCleaner messages log file extensions and recognized types, not full file names or URIs.\nLarge streams retain their beginning and latest end, with an explicit omitted-byte marker.\nStorage is bounded per entry (normally 8 MiB); startup logs already overwritten cannot be recovered.\nThe module also writes lifecycle and rate-limited diagnostic messages to the framework log through API 102 log(int, String, String). The module does not log full Intents or extras.</string>
-    <string name="lc_pending_changes_count">Pending: %1$d</string>
-    <string name="lc_discard_changes">Discard</string>
-    <string name="lc_apply_changes">Apply changes</string>
-    <string name="lc_pending_apply_confirm">Apply %1$d pending changes?</string>
-    <string name="lc_pending_leave_title">Unsaved changes</string>
-    <string name="lc_pending_leave_body">You have unapplied changes. Apply them before leaving, discard them, or continue editing?</string>
-    <string name="lc_pending_leave_apply">Apply and leave</string>
-    <string name="lc_pending_leave_discard">Discard and leave</string>
-    <string name="lc_pending_leave_stay">Keep editing</string>
-    <string name="lc_apply_conflict_title">Changes not applied</string>
-    <string name="lc_apply_conflict_body">The saved order changed or an item is locked. Your selections are still pending. Review the list and try again.</string>
-    <string name="system_app_short_label">System</string>
-    <string name="lc_system_app_warning_count">System applications affected: %1$d</string>
-    <string name="lc_system_app_warning_entry">Hiding system app entries can remove options used by Android or other apps. Check that these entries are safe to hide before proceeding.</string>
     <string name="lc_system_app_warning_root">Disabling system app components may break Android features or prevent the device from working normally. Continue only if you understand the component.</string>
-    <string name="lc_system_app_warning_priority">Changing the priority of system apps may alter which app Android offers or opens by default. Confirm that this is what you want.</string>
-    <string name="lc_system_app_warning_select">Select system app</string>
     <string name="lc_system_app_warning_title">System app warning</string>
-    <string name="category_pin">Pin category</string>
-    <string name="category_unpin">Unpin category</string>
-    <string name="category_favorites">Pinned categories</string>
-    <string name="category_manage_pins">Manage pinned categories</string>
-    <string name="category_reset_pins">Reset pins</string>
-    <string name="category_drag_help">Long-press the handle and drag to reorder</string>
-    <string name="priority_unsupported_current_list">This list does not support sorting</string>
-    <string name="app_overview_title">Application overview</string>
-    <string name="app_overview_readonly">Saved state only; pending edits are not shown.</string>
-    <string name="app_overview_rules">Rules</string>
-    <string name="app_overview_priority">Priority</string>
-    <string name="app_overview_rank">Position %1$d</string>
-    <string name="app_overview_components">Root components</string>
-    <string name="app_overview_root_unscanned">Root components have not been scanned for this user</string>
-    <string name="app_overview_root_summary">Disabled %1$d of %2$d components</string>
-    <string name="bottom_cleanup">Cleanup</string>
-    <string name="bottom_root">Root</string>
+    <string name="surface_notifications">Notifications</string>
 </resources>

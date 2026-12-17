@@ -1,18 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="system_preview_action">View actual system API list</string>
     <string name="system_preview_chooser_title">List Cleaner · System preview</string>
     <string name="system_preview_example_text">List Cleaner test content. Nothing is sent automatically.</string>
     <string name="system_preview_file_name">ListCleaner-preview.txt</string>
     <string name="system_preview_unavailable">Android has no public interface for directly opening this list. No simulated result will be shown.</string>
     <string name="system_preview_root_unavailable">The system tile/widget editor belongs to the launcher or System UI. No public picker can be opened reliably.</string>
     <string name="system_preview_other_space">Android does not permit starting this interface as the selected other user without privileged permission. Switch to that space to test.</string>
-    <string name="system_preview_settings_notice">This opens the real system settings page, not the final filtered list.</string>
     <string name="system_preview_no_handler">No accessible system interface or handler is available on this device.</string>
     <string name="system_preview_failed">The system interface could not be opened.</string>
-    <string name="system_preview_explanation">Preview uses accessible Android APIs for the selected entry and distinguishes enabled services, API candidates and Hook observations. Not every category exposes the final rendered list. Open a native system surface for comparison when supported. Calling app, content type, OEM behavior and user space can all affect the result.</string>
-    <string name="preview_capture_not_observed">No matching Hook observation was received after opening the system screen. Check the LSPosed scope for the system host, then retry. This is not proof that the system list is empty.</string>
-    <string name="preview_shortcut_service_observed">Hook capture: actual ShortcutService package return; not the final Direct Share contacts or Sharesheet layout.</string>
     <string name="preview_role_parent_fallback">Cannot directly open the default-app picker. Opening the parent system settings page instead.</string>
     <string name="preview_role_opened_not_verified">Android started the role picker, but the actual foreground screen could not be verified. Check the system page before using it.</string>
     <string name="preview_accessibility_detail_invalid">No valid accessibility service was selected.</string>

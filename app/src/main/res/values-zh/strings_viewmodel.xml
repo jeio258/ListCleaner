@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="state_saved_waiting_connection">已保存，等待连接</string>
     <string name="candidate_configured_not_observed">已配置，但本次未扫描到；不代表已卸载</string>
 
     <string name="file_preview_checking">正在检查实际文件的候选和规则效果，不会打开文件…</string>
@@ -22,26 +21,7 @@
     <string name="diagnostic_export_failed">导出失败：%1$s；目标文件可能不完整，请重新导出</string>
     <string name="scan_failed">扫描失败</string>
 
-    <string name="restart_required_title">需要重启手机</string>
-    <string name="restart_required_message">检测到旧版 List Cleaner Hook 仍在系统进程中运行。应用本身可以正常进入，也可以继续管理本地规则，但新的 Hook 功能需要完整重启手机后才能完全生效。</string>
-    <string name="restart_required_open_status">模块状态</string>
 
-    <string name="update_detecting_targets">正在检测运行目标…</string>
-    <string name="update_lsposed_disconnected">未连接 LSPosed</string>
-    <string name="update_target_restart_required">%1$s：当前运行 Hook v%2$d 低于要求的 Hook 代际 v%3$d，请完整重启手机；如果只是管理端更新且 Hook 代际未变化，则不需要重启。</string>
-    <string name="update_target_reloading">%1$s：框架正在重载，请稍后重新检测</string>
-    <string name="update_target_too_old">%1$s：旧版本 %2$d 不支持本模块热重载，请完整重启手机</string>
-    <string name="update_succeeded">框架报告更新成功，正在重新核实</string>
-    <string name="update_unsupported">框架不支持，请重启手机</string>
-    <string name="update_failed">更新失败：%1$s；请重启手机</string>
-    <string name="update_old_module_rejected">旧模块拒绝</string>
-    <string name="update_process_died">目标已退出，等待重新启动</string>
-    <string name="update_in_progress">框架正在重载，请稍后重新检测</string>
-    <string name="update_timeout">等待超时，不代表已取消；请重新检测，勿重复请求</string>
-    <string name="update_target_result">%1$s：%2$s</string>
-    <string name="update_request_failed">%1$s：更新请求失败（%2$s）；继续检查其他目标</string>
-    <string name="update_nothing_pending">所有运行目标的 Hook 代际均兼容，不需要重启；配置会继续正常核实。</string>
-    <string name="update_check_failed">Hook 代际检查失败：%1$s；未修改任何系统进程</string>
 
     <string name="module_target_detection_unsupported">当前框架不支持运行目标检测</string>
     <string name="module_status_read_failed">无法读取 LSPosed 模块状态</string>
