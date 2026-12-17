@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lc_home_layout_title">Cleanup and ordering layout</string>
+    <string name="lc_home_layout_cards">Category list</string>
+    <string name="lc_home_layout_classic">Direct app list</string>
+    <string name="lc_home_layout_description">Category lists and direct app lists share the same flat Material 3 row components, rules and scanning engine. Category lists start with entry categories; direct app lists use the category filter at the top. There is no separate card presentation mode currently.</string>
+</resources>

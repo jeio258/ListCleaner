@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="priority_unselected">未优先</string>
+    <string name="priority_selected">已优先</string>
+    <string name="priority_intro">“应用”只筛选当前用户应用或系统应用，不改变保存顺序。勾选只是将应用加入候选排序，不设置 Android 默认应用。长按应用行打开三点菜单；拖动右侧手柄调整顺序。锁定行须先解锁才可直接选择，批量操作也跳过锁定项。完成修改后点击底部“应用更改”并确认。</string>
+    <string name="priority_drag_help">按住已优先应用右侧拖动手柄并移动可调整顺序；松手后仅更新待应用排序，点击底部“应用更改”并确认才保存。长按应用行打开三点菜单，展开后也可使用上移、下移。修改组件菜单显示名称请在组件三点菜单操作，留空保存恢复原名。</string>
+    <string name="priority_source_inherited">当前排序来源：继承“打开方式 · 全部”</string>
+    <string name="priority_source_dedicated">当前排序来源：%1$s 专用排序</string>
+    <string name="priority_source_none">当前类型和“全部”都没有优先排序</string>
+    <string name="priority_restore_inheritance">恢复继承全部</string>
+    <string name="priority_inheritance_help">当前类型没有专用排序时继承“全部”。首次勾选、取消、拖动或上下移动只生成待应用的专用顺序，确认“应用更改”后才保存。恢复继承后继续跟随“全部”的变化；内置类型与自定义类型遵循相同逻辑。</string>
+    <string name="priority_general_help">优先级排序和显示名称按入口分类保存，仅支持具备运行时排序路径的列表；厂商选择器可能再次排序。存储位置（DocumentsUI）和屏保（Settings）采用尽力适配的 Hook，不保证所有设备生效。不会修改 Android Role、默认应用、服务启用状态、权限、应用名、组件名或实际跳转目标。</string>
+    <string name="priority_compat_disconnected">LSPosed 未连接：可以保存，但尚未生效。</string>
+    <string name="priority_compat_unknown_host">未确认选择器宿主，当前设备排序能力未知。</string>
+    <string name="priority_compat_vendor_path">厂商独立排序路径尚未适配；仅走 AOSP 路径时可能有效，不能保证置顶。</string>
+    <string name="priority_compat_aosp">已实现 AOSP 路径适配；诊断模式可确认 Resolver 侧 ORDER_DELIVERED。</string>
+    <string name="priority_process_text_note">文本候选按查询结果排序；来源应用若自行重排，仍可能不同。</string>
+    <string name="priority_hidden_saved">%1$d 项因已清理或本次未匹配而暂不显示，排序配置保留。</string>
+    <string name="priority_limit_reached">当前分类已达 200 项上限，取消部分优先后可继续添加。</string>
+    <string name="priority_rank">优先第 %1$d 位</string>
+    <string name="priority_rank_inherited">优先第 %1$d 位 · 继承自全部</string>
+    <string name="priority_not_prioritized">未优先</string>
+    <string name="priority_app_summary">%1$s · %2$d 个组件</string>
+    <string name="priority_move_up">上移</string>
+    <string name="priority_move_down">下移</string>
+    <string name="priority_rank_inherited_short">优先第 %1$d 位 · 继承</string>
+    <string name="priority_empty_search">没有匹配的应用</string>
+    <string name="priority_empty_selected">当前没有可显示的优先应用</string>
+    <string name="priority_empty_unselected">当前没有可显示的未优先应用</string>
+    <string name="priority_empty_category">当前分类没有可排序的应用</string>
+    <string name="priority_drag_target">松手移动到优先第 %1$s 位</string>
+    <string name="component_shown_as">显示为：%1$s</string>
+    <string name="component_edit_display_name">修改显示名称</string>
+    <string name="priority_reset_confirm_title">确认恢复继承排序？</string>
+    <string name="priority_reset_confirm_body">将删除当前文件类型或域名的专用排序，恢复使用通用排序。此操作不能自动撤销。</string>
+    <string name="priority_count_visible">当前显示 %1$d 个应用</string>
+    <string name="priority_count_scanning">正在扫描候选项目…</string>
+</resources>

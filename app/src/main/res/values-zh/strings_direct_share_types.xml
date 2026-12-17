@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="direct_share_type_filter">分享类型</string>
+    <string name="direct_share_type_text">文字</string>
+    <string name="direct_share_type_images">图片</string>
+    <string name="direct_share_type_videos">视频</string>
+    <string name="direct_share_type_audio">音频</string>
+    <string name="direct_share_type_files">文件</string>
+    <string name="direct_share_scan_unavailable">Direct Share 扫描不可用；正在显示此前观察到的目标。请检查模块状态与扫描日志。</string>
+    <string name="share_mime_filter_title">已检测的 MIME 类型</string>
+    <string name="share_mime_scope_note">已检测到的格式沿用“打开方式”的类型分类。全部分类继承通用清理规则；每种 Share 或 Multi Share 类型可以独立清理和排序。</string>
+</resources>

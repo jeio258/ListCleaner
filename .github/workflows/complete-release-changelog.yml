@@ -1,0 +1,139 @@
+name: Complete Release Changelog
+
+on:
+  workflow_run:
+    workflows:
+      - Build and Publish Release
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  complete-changelog:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout full release history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Append complete changelog from previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          release_sha = os.environ['RELEASE_SHA']
+
+          def run(*args):
+              return subprocess.check_output(args, text=True).strip()
+
+          gradle = Path('app/build.gradle.kts').read_text(encoding='utf-8')
+          version_match = re.search(r'versionName\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"', gradle)
+          if not version_match:
+              raise SystemExit('Unable to read stable versionName from app/build.gradle.kts')
+          current_tag = f'v{version_match.group(1)}'
+
+          releases = json.loads(run('gh', 'api', f'repos/{repo}/releases?per_page=100'))
+          published = [
+              r for r in releases
+              if not r.get('draft') and not r.get('prerelease') and r.get('published_at')
+          ]
+          published.sort(key=lambda r: r['published_at'], reverse=True)
+
+          current = next((r for r in published if r.get('tag_name') == current_tag), None)
+          if current is None:
+              raise SystemExit(f'Published release {current_tag} was not found')
+
+          previous = next((r for r in published if r['id'] != current['id']), None)
+          if previous is None:
+              print('No previous published release; keeping existing release notes unchanged.')
+              raise SystemExit(0)
+
+          previous_tag = previous['tag_name']
+          body = current.get('body') or ''
+
+          marker = '## 完整变更 / Full changelog'
+          if marker in body:
+              body = body.split(marker, 1)[0].rstrip()
+
+          log = run(
+              'git', 'log', f'{previous_tag}..{release_sha}',
+              '--reverse', '--no-merges',
+              '--pretty=format:%H%x09%s'
+          )
+
+          entries = []
+          for line in log.splitlines():
+              if not line.strip():
+                  continue
+              sha, subject = line.split('\t', 1)
+              entries.append(
+                  f'- {subject} ([`{sha[:7]}`](https://github.com/{repo}/commit/{sha}))'
+              )
+
+          # GitHub Release bodies are length-bounded. Large gaps between
+          # releases belong in a tracked full-history document; show a
+          # concise recent-commit preview and links in the release body.
+          compare_url = f'https://github.com/{repo}/compare/{previous_tag}...{current_tag}'
+          full_history_path = Path(f'docs/releases/{current_tag}-commits.md')
+          section = [
+              marker,
+              '',
+              f'范围 / Range: `{previous_tag}...{current_tag}`',
+              '',
+              f'提交 / Commits: {len(entries)}',
+              '',
+              f'[GitHub compare / 全部提交对比]({compare_url})',
+          ]
+          if full_history_path.is_file():
+              section += [
+                  '',
+                  f'[完整逐条日志 / Complete commit history](https://github.com/{repo}/blob/{current_tag}/{full_history_path.as_posix()})',
+              ]
+
+          full = body + '\n\n' + '\n'.join(section + ['', *entries]) + '\n'
+          if len(full) <= 120_000:
+              completed = full
+          else:
+              section += [
+                  '',
+                  '### 最近提交 / Recent commits (last 80)',
+                  '',
+                  *(entries[-80:] or ['- No commits found in the release range.']),
+              ]
+              completed = body + '\n\n' + '\n'.join(section) + '\n'
+              if len(completed) > 120_000:
+                  raise SystemExit('Consolidated changelog is unexpectedly too long')
+              print(f'Full commit log ({len(entries)} entries) linked instead of embedded.')
+
+          with tempfile.NamedTemporaryFile('w', encoding='utf-8', delete=False) as fh:
+              fh.write(completed)
+              notes_path = fh.name
+
+          subprocess.check_call([
+              'gh', 'release', 'edit', current_tag,
+              '--repo', repo,
+              '--notes-file', notes_path,
+          ])
+          print(f'Updated {current_tag} with full changelog from {previous_tag}.')
+          PY
