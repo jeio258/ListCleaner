@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Global tile page: search, drag handle and empty state -->
+    <string name="v2q_tile_search_hint">Filter tiles or apps</string>
+    <string name="v2q_tile_drag_handle">Reorder tile</string>
+    <string name="v2q_tile_empty">No app registers a Quick Settings tile.</string>
+    <string name="v2q_tile_rename">Rename</string>
+</resources>

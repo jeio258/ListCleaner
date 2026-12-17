@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 全局磁贴页：搜索、拖动排序与空状态 -->
+    <string name="v2q_tile_search_hint">筛选磁贴或应用</string>
+    <string name="v2q_tile_drag_handle">拖动排序磁贴</string>
+    <string name="v2q_tile_empty">没有应用注册快捷设置磁贴。</string>
+    <string name="v2q_tile_rename">命名</string>
+</resources>
