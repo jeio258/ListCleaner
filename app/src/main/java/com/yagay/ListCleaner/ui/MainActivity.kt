@@ -1165,12 +1165,13 @@ private fun tileRows(
                 item = ComponentItemUi(
                     key = item.id,
                     kind = item.kind,
-                    label = componentReadableLabel(
-                        label = item.label,
-                        owner = item.owner,
-                        packageName = item.component.packageName,
-                        componentName = flattened,
-                    ),
+                    label = tileLabels[flattened]?.takeIf { it.isNotBlank() }
+                        ?: componentReadableLabel(
+                            label = item.label,
+                            owner = item.owner,
+                            packageName = item.component.packageName,
+                            componentName = flattened,
+                        ),
                     packageName = item.component.packageName,
                     enabled = item.enabled ?: true,
                     available = item.blocked == null,
