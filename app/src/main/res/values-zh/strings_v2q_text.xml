@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App 子菜单文本处理分段 -->
+    <string name="v2q_text_count">列出全部 %1$d 个文本处理项 · 隐藏 %2$d 项</string>
+    <string name="v2q_text_rename">改名</string>
+    <string name="v2q_text_hidden_tag">已隐藏</string>
+    <string name="v2q_text_empty">该应用没有注册文本处理扩展项。</string>
+    <string name="v2q_text_rename_title">修改菜单显示名称</string>
+    <string name="v2q_text_rename_original">原名：%1$s</string>
+    <string name="v2q_text_rename_field">菜单显示名称</string>
+    <string name="v2q_text_rename_count">%1$d/20 · 清空可恢复原名</string>
+    <string name="v2q_text_rename_restore">恢复原名</string>
+    <string name="v2q_text_reset_confirm">把所有文本处理项恢复为系统默认？将清除已隐藏、自定义名称与顺序，此操作无法自动撤销。</string>
+    <string name="v2q_text_search_hint">筛选文本处理项或应用</string>
+    <string name="v2q_text_drag_handle">拖动排序文本处理项</string>
+    <string name="v2q_text_global_count">共 %1$d 个文本处理项 · 隐藏 %2$d 项</string>
+    <string name="v2q_text_global_empty">还没有应用注册文本选择菜单项。</string>
+</resources>

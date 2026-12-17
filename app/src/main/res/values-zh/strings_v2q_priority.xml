@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 优先级排序页面：拖动手柄、恢复默认操作与更新后的提示 -->
+    <string name="v2q_priority_drag_handle">拖动排序</string>
+    <string name="v2q_priority_hint">长按手柄拖动排序，或使用上下按钮；第 1 位最先出现。</string>
+    <string name="v2q_priority_reset_confirm">清空该类别全部优先级并恢复系统默认顺序？</string>
+</resources>

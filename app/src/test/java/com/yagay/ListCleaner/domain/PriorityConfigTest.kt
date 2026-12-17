@@ -55,6 +55,34 @@ class PriorityConfigTest {
     @Test fun oldPriorityJsonDefaultsTitlesToEmpty() {
         val decoded = Json.decodeFromString(PriorityConfig.serializer(), """{"apps":{"SHARE":["com.a"]}}""")
         assertTrue(decoded.titles.isEmpty())
+        assertTrue(decoded.componentOrder.isEmpty())
+    }
+
+    @Test fun componentOrderRoundTripAndFiltersInvalidEntries() {
+        val first = ComponentRule(IntentKind.PROCESS_TEXT, "com.example", "com.example.ProcessOne")
+        val second = ComponentRule(IntentKind.PROCESS_TEXT, "com.example", "com.example.ProcessTwo")
+        val otherKind = ComponentRule(IntentKind.OPEN, "com.example", "com.example.Open")
+        val value = PriorityConfig(
+            componentOrder = mapOf(
+                IntentKind.PROCESS_TEXT to listOf(
+                    first.id, "bad", otherKind.id, first.id, second.id,
+                ),
+                IntentKind.LAUNCHER_SHORTCUT to listOf(first.id),
+            )
+        ).validated()
+        assertEquals(listOf(first.id, second.id), value.componentOrder[IntentKind.PROCESS_TEXT])
+        assertFalse(IntentKind.LAUNCHER_SHORTCUT in value.componentOrder)
+        val text = Json.encodeToString(PriorityConfig.serializer(), value)
+        assertEquals(value, Json.decodeFromString(PriorityConfig.serializer(), text).validated())
+    }
+
+    @Test fun oversizedComponentOrderIsRejected() {
+        val rules = (0..2_000).map { index ->
+            ComponentRule(IntentKind.PROCESS_TEXT, "com.example", "com.example.Process$index").id
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PriorityConfig(componentOrder = mapOf(IntentKind.PROCESS_TEXT to rules)).validated()
+        }
     }
 
     @Test fun versionOneBackupDefaultsToSystemOrder() {

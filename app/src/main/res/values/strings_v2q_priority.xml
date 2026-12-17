@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Priority ordering screen: drag handle, reset action and updated hint -->
+    <string name="v2q_priority_drag_handle">Drag to reorder</string>
+    <string name="v2q_priority_hint">Long-press the handle to drag, or use the arrows; position 1 appears first.</string>
+    <string name="v2q_priority_reset_confirm">Clear every priority of this category and restore the system default order?</string>
+</resources>

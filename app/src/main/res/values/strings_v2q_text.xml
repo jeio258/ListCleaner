@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App submenu text processing segment -->
+    <string name="v2q_text_count">%1$d text entries · %2$d hidden</string>
+    <string name="v2q_text_rename">Rename</string>
+    <string name="v2q_text_hidden_tag">Hidden</string>
+    <string name="v2q_text_empty">This app registers no text processing entry.</string>
+    <string name="v2q_text_rename_title">Rename menu entry</string>
+    <string name="v2q_text_rename_original">Original name: %1$s</string>
+    <string name="v2q_text_rename_field">Menu label</string>
+    <string name="v2q_text_rename_count">%1$d/20 · Clear to restore the original</string>
+    <string name="v2q_text_rename_restore">Restore original</string>
+    <string name="v2q_text_reset_confirm">Restore every text entry to the system default? Hidden entries, custom names and the order are cleared; this cannot be undone automatically.</string>
+    <string name="v2q_text_search_hint">Filter text entries or apps</string>
+    <string name="v2q_text_drag_handle">Drag to reorder text entries</string>
+    <string name="v2q_text_global_count">%1$d text entries · %2$d hidden</string>
+    <string name="v2q_text_global_empty">No App registers a text selection menu entry.</string>
+</resources>

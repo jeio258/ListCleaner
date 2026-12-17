@@ -1,7 +1,9 @@
 package com.yagay.ListCleaner.xposed
 
+import android.content.pm.ActivityInfo
 import android.content.pm.ResolveInfo
 import com.yagay.ListCleaner.domain.AndroidUid
+import com.yagay.ListCleaner.domain.ComponentIdentity
 import com.yagay.ListCleaner.domain.IntentKind
 import com.yagay.ListCleaner.domain.OpenPreset
 import com.yagay.ListCleaner.domain.RuntimeProtocol
@@ -39,7 +41,9 @@ internal class ResolverOrderingEngine(
         shareTypeKey: String? = null,
     ): Boolean {
         if (kind != IntentKind.BROWSER) {
-            return effectivePriorities(kind, preset, browserHost, current, shareTypeKey).isNotEmpty()
+            return effectivePriorities(kind, preset, browserHost, current, shareTypeKey).isNotEmpty() ||
+                (kind == IntentKind.PROCESS_TEXT &&
+                    current.priorities.componentOrder[IntentKind.PROCESS_TEXT].orEmpty().isNotEmpty())
         }
         return current.priorities.apps[IntentKind.BROWSER].orEmpty().isNotEmpty() ||
             effectivePriorities(IntentKind.DEEP_LINK, null, browserHost, current).isNotEmpty()
@@ -129,6 +133,33 @@ internal class ResolverOrderingEngine(
         } else {
             reorderSubset(kind, effectivePriorities(kind, preset, browserHost, current, shareTypeKey))
         }
+        if (kind == IntentKind.PROCESS_TEXT) {
+            val componentPriorities =
+                current.priorities.componentOrder[IntentKind.PROCESS_TEXT].orEmpty()
+            if (componentPriorities.isNotEmpty()) {
+                val ranks = componentPriorities.withIndex().associate { it.value to it.index }
+                fun identity(originalIndex: Int): String {
+                    val activity = requireNotNull(infos[originalIndex].activityInfo)
+                    return componentIdentity(kind, activity)
+                }
+                val movableSlots = positions.indices.filter { slot ->
+                    infos[positions[slot]].activityInfo.packageName !in fixedPackages
+                }
+                val matched = movableSlots.count { slot ->
+                    identity(positions[slot]) in ranks
+                }
+                if (matched >= 2) {
+                    movableSlots.groupBy { slot ->
+                        val activity = requireNotNull(infos[positions[slot]].activityInfo)
+                        AndroidUid.userId(requireNotNull(activity.applicationInfo).uid)
+                    }.values.forEach { profileSlots ->
+                        val ordered = profileSlots.map { slot -> positions[slot] }
+                            .sortedBy { originalIndex -> ranks[identity(originalIndex)] ?: Int.MAX_VALUE }
+                        profileSlots.forEachIndexed { index, slot -> positions[slot] = ordered[index] }
+                    }
+                }
+            }
+        }
         val changed = positions != items.indices.toList()
         diagnostic(
             "ORDER_RESULT stage=$stage kind=$kind count=${items.size} changed=$changed digest=${current.digest}"
@@ -150,6 +181,13 @@ internal class ResolverOrderingEngine(
                 "${activity.packageName}/${activity.name}"
             }
         }.getOrNull()
+    }
+
+    private fun componentIdentity(kind: IntentKind, activity: ActivityInfo): String {
+        val canonical = ComponentIdentity.canonicalClassName(
+            activity.packageName, activity.name, activity.targetActivity,
+        )
+        return "${kind.name}|${activity.packageName}|$canonical"
     }
 
     private fun resolveInfoForOrder(item: Any?, stage: String): ResolveInfo {

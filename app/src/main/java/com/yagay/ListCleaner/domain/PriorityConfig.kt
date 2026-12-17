@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class PriorityConfig(
     val apps: Map<IntentKind, List<String>> = emptyMap(),
-    val titles: Map<String, String> = emptyMap()
+    val titles: Map<String, String> = emptyMap(),
+    val componentOrder: Map<IntentKind, List<String>> = emptyMap(),
 ) {
     fun validated(): PriorityConfig {
         val cleanApps = apps.filterKeys { it.isSelectableEntryKind() }
@@ -19,9 +20,26 @@ data class PriorityConfig(
             parsed != null && parsed.id == key && value.isNotBlank() && value.length <= 64 &&
                 value.none { it.isISOControl() }
         }) { "invalid_component_title_config" }
-        return if (cleanApps == apps && cleanTitles == titles) this else copy(
+        val cleanComponentOrder = componentOrder
+            .filterKeys { it.isSelectableEntryKind() }
+            .mapNotNull { (kind, ids) ->
+                val cleaned = ids.asSequence()
+                    .filter { id ->
+                        val parsed = ComponentRule.fromId(id)
+                        parsed != null && parsed.id == id && parsed.kind == kind
+                    }
+                    .distinct()
+                    .toList()
+                if (cleaned.isEmpty()) null else kind to cleaned
+            }
+            .toMap()
+        require(cleanComponentOrder.values.all { it.size <= 2_000 }) {
+            "invalid_component_order_config"
+        }
+        return if (cleanApps == apps && cleanTitles == titles && cleanComponentOrder == componentOrder) this else copy(
             apps = cleanApps,
             titles = cleanTitles,
+            componentOrder = cleanComponentOrder,
         )
     }
 }
