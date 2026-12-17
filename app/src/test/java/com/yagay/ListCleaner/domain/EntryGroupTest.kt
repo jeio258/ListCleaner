@@ -2,7 +2,6 @@ package com.yagay.ListCleaner.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EntryGroupTest {
@@ -53,22 +52,5 @@ class EntryGroupTest {
         }
         // Retired shortcut IDs can still be deserialized into their former category.
         assertEquals(EntryGroup.DESKTOP, IntentKind.LAUNCHER_SHORTCUT.entryGroup())
-    }
-
-    @Test
-    fun regroupingDoesNotRemoveSystemEntrySafetyWarnings() {
-        val systemManaged = setOf(
-            IntentKind.HOME, IntentKind.DOCUMENT_PROVIDER, IntentKind.DOCUMENT_ROOT,
-            IntentKind.PHOTO_SOURCE, IntentKind.INPUT_METHOD, IntentKind.AUTOFILL,
-            IntentKind.NOTIFICATION_LISTENER,
-            IntentKind.ACCESSIBILITY, IntentKind.VPN, IntentKind.PRINT,
-            IntentKind.WALLPAPER, IntentKind.DREAM, IntentKind.NFC_HCE,
-            IntentKind.CALL_SCREENING
-        )
-        IntentKind.entries.forEach { kind ->
-            assertEquals(kind.name, kind in systemManaged, kind.requiresSystemEntrySafetyNote())
-        }
-        assertFalse(IntentKind.CREDENTIAL_PROVIDER.requiresSystemEntrySafetyNote())
-        assertFalse(IntentKind.ASSISTANT.requiresSystemEntrySafetyNote())
     }
 }

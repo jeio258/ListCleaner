@@ -23,7 +23,7 @@ class BrowserLinkDiscoveryTest {
                     old.github.com
         """.trimIndent()
 
-        val hosts = parseAppLinkHosts(output)
+        val hosts = parseAppLinkDeclarations(output).hosts
 
         assertEquals(listOf("github.com", "www.github.com", "old.github.com"), hosts.toList())
     }
@@ -122,7 +122,7 @@ class BrowserLinkDiscoveryTest {
                     sub.example.com
         """.trimIndent()
 
-        val hosts = parseAppLinkHosts(output)
+        val hosts = parseAppLinkDeclarations(output).hosts
 
         assertTrue("example.com" in hosts)
         assertTrue("sub.example.com" in hosts)

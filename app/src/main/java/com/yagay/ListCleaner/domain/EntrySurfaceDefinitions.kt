@@ -281,8 +281,6 @@ fun IntentKind.isPackageScopedEntry(): Boolean =
 
 fun IntentKind.entryAuthority(): EntryAuthority? = surfaceDefinition()?.authority
 
-fun IntentKind.entryAvailabilityMode(): EntryAvailabilityMode? = surfaceDefinition()?.availabilityMode
-
 /**
  * Collapse physical components to the logical row identity before they enter UI state.
  * Android Role, final Settings VPN and Android 16's combined autofill/credential picker are package rows.

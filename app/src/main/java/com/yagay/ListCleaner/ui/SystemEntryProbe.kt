@@ -70,7 +70,6 @@ internal data class SystemProbeItem(
     val userId: Int? = null,
 ) {
     val component: String get() = "$packageName/$className"
-    val displayIdentity: String get() = component + (userId?.let { "@user$it" } ?: "")
 }
 
 /** Source roots observed earlier inside the real DocumentsUI process via LSPosed.

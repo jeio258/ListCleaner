@@ -83,28 +83,9 @@ internal object CandidateVisibilityPolicy {
     }
 }
 
-/**
- * "Unavailable" means the discovery probe did not observe this saved rule.
- * It is not proof the entry disappeared: some targets are published on demand,
- * require a matching Intent, or are hidden from PackageManager queries.
- */
-internal fun ComponentCandidate.mayBeDynamicEntry(): Boolean = when (rule.kind) {
-    IntentKind.SHORTCUT_ITEM, IntentKind.DIRECT_SHARE -> true
-    else -> false
-}
-
 /** Compatibility facade for diagnostics; all decisions still come from CandidateVisibilityPolicy. */
 internal fun catalogVisible(item: ComponentCandidate, selected: Boolean, uiFilter: UiFilter): Boolean =
     CandidateVisibilityPolicy.visible(item, selected, uiFilter)
-
-private fun appSelectionRank(group: AppGroup, selected: Set<ComponentRule>): Int {
-    val selectedCount = group.components.count { it.rule in selected }
-    return when {
-        group.components.isNotEmpty() && selectedCount == group.components.size -> 0
-        selectedCount > 0 -> 1
-        else -> 2
-    }
-}
 
 internal fun baseAppGroups(candidates: List<ComponentCandidate>): List<AppGroup> =
     candidates.groupBy { it.rule.packageName }.map { (_, all) ->
@@ -124,7 +105,6 @@ internal fun filterAppGroups(
     filter: IntentKind?,
     query: String,
     uiFilter: UiFilter,
-    sortMode: UiAppSort = UiAppSort.SELECTED_FIRST,
     preferences: UiPreferences = UiPreferencesRuntime.current,
 ): List<AppGroup> {
     val needle = query.trim().lowercase()
@@ -138,31 +118,13 @@ internal fun filterAppGroups(
         }
         if (matching.isEmpty()) null else group.copy(components = matching)
     }
-    // Comparator callbacks run O(apps * log(apps)) times. Computing selection
-    // rank inside the comparator rescanned every component many times on a large
-    // Entry catalog. Calculate the rank once for each visible app instead.
-    val selectionRanks = if (sortMode == UiAppSort.SELECTED_FIRST) {
-        filtered.associate { it.packageName to appSelectionRank(it, selected) }
-    } else emptyMap()
-    return orderCleanupAppGroups(filtered, sortMode) { group ->
-        CleanupGroupOrderKey(
-            stableId = group.packageName,
-            displayName = group.components.firstOrNull()?.normalizedAppLabel ?: group.appLabel,
-            packageName = group.packageName,
-            selectionRank = selectionRanks[group.packageName] ?: 2,
-        )
-    }
+    return orderAppsByPinThenName(
+        filtered,
+        preferences.pinnedApps,
+        { it.packageName },
+        { it.components.firstOrNull()?.normalizedAppLabel ?: it.appLabel },
+    )
 }
-
-internal fun groupCandidates(
-    candidates: List<ComponentCandidate>,
-    selected: Set<ComponentRule>,
-    filter: IntentKind?,
-    query: String,
-    uiFilter: UiFilter,
-    sortMode: UiAppSort = UiAppSort.SELECTED_FIRST,
-    preferences: UiPreferences = UiPreferencesRuntime.current,
-): List<AppGroup> = filterAppGroups(baseAppGroups(candidates), selected, filter, query, uiFilter, sortMode, preferences)
 
 fun retainConfiguredCandidates(
     items: List<ComponentCandidate>,

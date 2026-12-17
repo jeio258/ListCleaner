@@ -27,10 +27,6 @@ internal data class PreviewContract(
 )
 
 internal object PreviewContracts {
-    fun forRequest(request: SystemProbeRequest): PreviewContract =
-        request.entryKind?.let(::forEntry)
-            ?: forRoot(requireNotNull(request.componentKind))
-
     fun forEntry(kind: IntentKind): PreviewContract {
         val adapter = if (kind == IntentKind.NFC_HCE) PreviewAdapter.NFC_PAYMENT
             else when (kind.previewAuthority()) {

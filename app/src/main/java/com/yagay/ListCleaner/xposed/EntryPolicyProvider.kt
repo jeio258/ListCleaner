@@ -4,7 +4,6 @@ import android.content.SharedPreferences
 import com.yagay.ListCleaner.domain.IntentKind
 import com.yagay.ListCleaner.domain.entryGroup
 import com.yagay.ListCleaner.domain.EntryGroup
-import com.yagay.ListCleaner.domain.DirectShareTypeConfig
 
 /**
  * Shared policy source for specialized Xposed adapters.

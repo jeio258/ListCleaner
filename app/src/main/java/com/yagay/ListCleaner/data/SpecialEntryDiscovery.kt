@@ -1,7 +1,6 @@
 package com.yagay.ListCleaner.data
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -43,10 +42,15 @@ internal class SpecialEntryDiscovery(private val context: Context) {
     /** Failed queries must be exposed to the caller, never silently counted as zero. */
     @Volatile var scanFailures: List<String> = emptyList()
         private set
+    /** Sources that this device or Android version cannot answer at all; never a scan failure. */
+    @Volatile var scanUnavailable: List<String> = emptyList()
+        private set
 
     fun scan(): List<ComponentCandidate> {
         val failures = mutableListOf<String>()
+        val unavailable = mutableListOf<String>()
         scanFailures = emptyList()
+        scanUnavailable = emptyList()
         val observed = observedRuntimeEntries()
         val liveObservedKinds = observed.asSequence()
             .filterNot { it.unavailable }
@@ -59,7 +63,7 @@ internal class SpecialEntryDiscovery(private val context: Context) {
             addAll(browserRoleEntries())
             addAll(inputMethodEntries())
             addAll(accessibilityEntries())
-            addAll(vpnEntries(failures))
+            addAll(vpnEntries(failures, unavailable))
             addAll(autofillEntries(failures))
             addAll(documentProviders(failures))
             addAll(cloudMediaProviders(failures))
@@ -72,6 +76,7 @@ internal class SpecialEntryDiscovery(private val context: Context) {
             addAll(packageManagerAuthoritativeServiceEntries())
         }
         scanFailures = failures.distinct()
+        scanUnavailable = unavailable.distinct()
         return mergeSpecialCandidates(items).sortedWith(
             compareBy<ComponentCandidate>(
                 { it.rule.kind.ordinal },
@@ -304,26 +309,23 @@ internal class SpecialEntryDiscovery(private val context: Context) {
         return shortcuts + services
     }
 
-    private fun accessibilityServiceCandidate(info: AccessibilityServiceInfo): ComponentCandidate? {
-        val service = info.resolveInfo?.serviceInfo ?: return null
-        val app = service.applicationInfo ?: return null
-        val rule = ComponentRule(IntentKind.ACCESSIBILITY, service.packageName, service.name)
-        if (!rule.isValid()) return null
-        val label = runCatching { info.resolveInfo?.loadLabel(pm)?.toString() }
-            .getOrNull().orEmpty().ifBlank { service.name.substringAfterLast('.') }
-        return componentCandidate(
-            rule,
-            app,
-            label,
-            listOf("ACCESSIBILITY_MANAGER", "component=${service.packageName}/${service.name}"),
-        )
-    }
-
-    /** AOSP VpnSettings uses allowed ACTIVATE_VPN/AppOps packages, one row per package. */
-    private fun vpnEntries(failures: MutableList<String>): List<ComponentCandidate> {
+    /**
+     * AOSP VpnSettings uses allowed ACTIVATE_VPN/AppOps packages, one row per package.
+     *
+     * When the shell query cannot run (root not granted, or the op is absent on this Android
+     * version) the package-scoped service fallback below is a complete answer for this source.
+     * That is an environment limitation, not a failed scan: reporting it as a failure would put a
+     * permanent "some sources failed" warning on every device without root access, and the user
+     * would have no action to take. The unavailability is recorded in [unavailable] instead, the
+     * same way a shell command that this Android version does not implement is recorded.
+     */
+    private fun vpnEntries(
+        failures: MutableList<String>,
+        unavailable: MutableList<String>,
+    ): List<ComponentCandidate> {
         val outputs = VPN_APP_OPS.map { op -> runReadOnlyRoot("cmd appops query-op --user current $op allow") }
         if (outputs.any { it == null }) {
-            failures += "VPN:appops_unavailable"
+            unavailable += "VPN:appops_unavailable"
             return packageScopedServiceFallback(IntentKind.VPN, "VPN_APPOPS unavailable")
         }
         val packages = outputs.filterNotNull().flatMap { output ->

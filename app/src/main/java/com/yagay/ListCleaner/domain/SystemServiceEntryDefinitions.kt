@@ -81,10 +81,3 @@ fun systemServiceEntryKind(action: String?): IntentKind? =
 
 fun IntentKind.isSystemServiceEntry(): Boolean =
     SYSTEM_SERVICE_ENTRY_DEFINITIONS.any { it.kind == this }
-
-fun IntentKind.isSpecialEntrySurface(): Boolean = when (this) {
-    IntentKind.SHORTCUT_ITEM,
-    IntentKind.DIRECT_SHARE,
-    IntentKind.DOCUMENT_PROVIDER -> true
-    else -> isSystemServiceEntry()
-}

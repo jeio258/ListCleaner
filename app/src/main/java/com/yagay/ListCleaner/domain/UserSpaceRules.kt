@@ -17,7 +17,7 @@ data class UserSpaceRules(
     val directShareTypes: DirectShareTypeConfig = DirectShareTypeConfig(),
     val browserLinks: BrowserLinkConfig = BrowserLinkConfig(),
     val visibilityCompat: VisibilityCompatConfig = VisibilityCompatConfig(),
-    val surfaceFilters: SurfaceFilterConfig = SurfaceFilterConfig(),
+    val systemUi: SystemUiConfig = SystemUiConfig(),
     val modeOverrides: Map<IntentKind, DisplayMode> = emptyMap(),
     val disabledEntryGroups: Set<EntryGroup> = emptySet(),
     val disabledEntryKinds: Set<IntentKind> = emptySet()
@@ -37,7 +37,7 @@ data class UserSpaceRules(
         directShareTypes = directShareTypes,
         browserLinks = browserLinks,
         visibilityCompat = visibilityCompat,
-        surfaceFilters = surfaceFilters,
+        systemUi = systemUi,
         modeOverrides = modeOverrides,
         disabledEntryGroups = disabledEntryGroups,
         disabledEntryKinds = disabledEntryKinds
@@ -48,7 +48,7 @@ fun ModuleConfig.toSpaceRules(): UserSpaceRules = UserSpaceRules(
     rules = rules, mode = mode, priorities = priorities, diagnostic = diagnostic,
     hiddenFromApps = hiddenFromApps, openTypes = openTypes, directShareTypes = directShareTypes,
     browserLinks = browserLinks, visibilityCompat = visibilityCompat,
-    surfaceFilters = surfaceFilters,
+    systemUi = systemUi,
     modeOverrides = modeOverrides,
     disabledEntryGroups = disabledEntryGroups,
         disabledEntryKinds = disabledEntryKinds,

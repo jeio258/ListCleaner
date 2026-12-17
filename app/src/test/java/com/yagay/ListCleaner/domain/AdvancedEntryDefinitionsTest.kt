@@ -8,13 +8,12 @@ import org.junit.Test
 
 class AdvancedEntryDefinitionsTest {
     @Test
-    fun serviceActionsAreUniqueAndRetainSystemSafetyWarnings() {
+    fun serviceActionsAreUniqueAndMapBackToTheirKind() {
         assertEquals(
             SYSTEM_SERVICE_ENTRY_DEFINITIONS.size,
             SYSTEM_SERVICE_ENTRY_DEFINITIONS.map { it.action }.toSet().size,
         )
         SYSTEM_SERVICE_ENTRY_DEFINITIONS.forEach { definition ->
-            assertTrue(definition.kind.requiresSystemEntrySafetyNote())
             assertEquals(definition.kind, systemServiceEntryKind(definition.action))
             assertFalse(definition.action.isBlank())
         }
@@ -40,10 +39,8 @@ class AdvancedEntryDefinitionsTest {
     }
 
     @Test
-    fun legacyLauncherShortcutSurfaceIsNotSelectableOrRuntimeFiltered() {
+    fun legacyLauncherShortcutSurfaceIsNotSelectable() {
         assertFalse(IntentKind.LAUNCHER_SHORTCUT.isSelectableEntryKind())
-        assertFalse(IntentKind.LAUNCHER_SHORTCUT.isSpecialEntrySurface())
         assertTrue(IntentKind.SHORTCUT_ITEM.isSelectableEntryKind())
-        assertTrue(IntentKind.SHORTCUT_ITEM.isSpecialEntrySurface())
     }
 }

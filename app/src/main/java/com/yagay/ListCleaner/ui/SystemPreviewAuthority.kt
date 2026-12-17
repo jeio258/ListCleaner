@@ -72,10 +72,3 @@ internal fun IntentKind.previewAuthority(): PreviewAuthority = when (this) {
 }
 
 internal fun CleanupKind.previewAuthority(): PreviewAuthority = PreviewAuthority.HOST_CANDIDATES
-
-/** Only Android's two enabled-manager APIs expose a real enabled (not merely installed) list. */
-internal fun PreviewAuthority.hasPublicEnabledList(): Boolean =
-    this == PreviewAuthority.ENABLED_MANAGER
-
-/** Never count hidden/private picker roots as enabled based on intent handlers. */
-internal fun PreviewAuthority.hasPublicFinalPickerList(): Boolean = false

@@ -146,8 +146,6 @@ internal class BulkLockStore(context: Context) {
 
     fun isAppLocked(scope: String, appId: String): Boolean = appKey(scope, appId) in entries()
 
-    fun isItemLocked(scope: String, itemId: String): Boolean = itemKey(scope, itemId) in entries()
-
     fun isProtected(scope: String, appId: String, itemId: String): Boolean {
         val current = entries()
         return appKey(scope, appId) in current || itemKey(scope, itemId) in current
@@ -189,21 +187,6 @@ internal class BulkLockStore(context: Context) {
         persist(current)
     }
 
-    @Synchronized
-    fun toggleApp(scope: String, appId: String, itemIds: Collection<String>) {
-        val current = entries()
-        val app = appKey(scope, appId)
-        val ids = itemIds.distinct()
-        val fullyLocked = app in current ||
-            (ids.isNotEmpty() && ids.all { itemKey(scope, it) in current })
-        setAppLocked(scope, appId, ids, !fullyLocked)
-    }
-
-    @Synchronized
-    fun toggleItem(scope: String, itemId: String) {
-        setItemLocked(scope, itemId, !isItemLocked(scope, itemId))
-    }
-
     private fun persist(next: Set<String>) {
         val snapshot = next.toSet()
         cachedEntries = snapshot
@@ -230,9 +213,3 @@ internal fun componentBulkLockScope(kind: CleanupKind?): String =
 
 internal fun componentBulkLockAppId(item: RootComponent): String =
     "${item.user}|${item.component.packageName}"
-
-internal fun browserRuleBulkLockScope(host: String): String =
-    "rules:BROWSER:HOST:" + (com.yagay.ListCleaner.domain.normalizeBrowserHost(host) ?: host)
-
-internal fun browserPriorityBulkLockScope(host: String): String =
-    "priority:BROWSER:HOST:" + (com.yagay.ListCleaner.domain.normalizeBrowserHost(host) ?: host)

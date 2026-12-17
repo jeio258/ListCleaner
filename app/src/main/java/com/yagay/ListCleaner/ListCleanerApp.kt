@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,13 +83,21 @@ class ListCleanerApp : Application(), XposedServiceHelper.OnServiceListener {
     private var acknowledgedSessionGeneration = -1L
     private var acknowledgedRevision = -1L
     private var observedRemotePreferences: SharedPreferences? = null
+    // Observed-entry publications arrive in bursts from several hooked processes. Coalesce them
+    // so one storm triggers a single cache merge plus catalog invalidation.
+    private val observedPreferenceTicks = MutableStateFlow(0L)
     private val observedPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (!ObservedEntryCache.isRemoteKey(key)) return@OnSharedPreferenceChangeListener
-        applicationScope.launch {
-            synchronizeObservedEntries()
-            catalog.invalidate()
-        }
+        observedPreferenceTicks.value++
     }
+
+    // Runtime payload reuse: the encoded config and its digest are a pure function of the rule
+    // revision and the Root component protection set. Reuse them instead of re-encoding and
+    // re-digesting the whole multi-space configuration on every handshake.
+    private var cachedConfigRevision = Long.MIN_VALUE
+    private var cachedConfigRootKeys: Set<String>? = null
+    private var cachedConfigEncoded: String? = null
+    private var cachedConfigDigest = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -116,13 +124,34 @@ class ListCleanerApp : Application(), XposedServiceHelper.OnServiceListener {
         // Service lifecycle changes must synchronize immediately. Rule edits are debounced so a
         // burst of checkbox changes produces one runtime config transfer instead of one per tap.
         applicationScope.launch {
-            serviceSession.collect { synchronize() }
+            var synchronizedGeneration = Long.MIN_VALUE
+            serviceSession.collect { session ->
+                // A disconnect has nothing to transfer, and the initial null value must not
+                // publish a misleading disconnected status before the first bind. One binding
+                // generation synchronizes exactly once.
+                if (session == null || session.generation == synchronizedGeneration) return@collect
+                synchronizedGeneration = session.generation
+                synchronize()
+            }
         }
         applicationScope.launch {
             rules.revision
-                .drop(1)
+                .dropWhile { it == 0L }
                 .debounce(CONFIG_SYNC_DEBOUNCE_MS)
-                .collect { synchronize() }
+                .collect {
+                    // Without a bound service there is nothing to transfer, and publishing a
+                    // "disconnected" status from a mere edit would be misleading.
+                    if (currentSession() != null) synchronize()
+                }
+        }
+        applicationScope.launch {
+            observedPreferenceTicks
+                .dropWhile { it == 0L }
+                .debounce(OBSERVED_SYNC_DEBOUNCE_MS)
+                .collect {
+                    synchronizeObservedEntries()
+                    catalog.invalidate()
+                }
         }
     }
 
@@ -141,8 +170,9 @@ class ListCleanerApp : Application(), XposedServiceHelper.OnServiceListener {
         mutableService.value = service
         mutableServiceSession.value = session
         applicationScope.launch {
+            // The session collector below performs the first full synchronize, which already
+            // pulls the observed-entry cache; only the Root component mirror is extra work here.
             PersistentComponentStore(this@ListCleanerApp).syncRemote()
-            synchronizeObservedEntries()
         }
     }
 
@@ -352,10 +382,14 @@ class ListCleanerApp : Application(), XposedServiceHelper.OnServiceListener {
                 check(bound.apiVersion >= 102) { getString(R.string.runtime_framework_api_required) }
                 val targets = bound.runningTargets
                 check(isCurrent(session)) { getString(R.string.runtime_connection_changed) }
-                val canPauseTargets = rules.remoteSnapshot().let { config ->
-                    config.mode == DisplayMode.SHOW_ALL &&
-                        config.userSpaces.values.all { it.mode == DisplayMode.SHOW_ALL }
-                } && targets.isNotEmpty() && targets.all {
+
+                // One remote snapshot feeds the pause decision and the payload. RuleRepository
+                // caches the validated multi-space snapshot per observable state, so this read is
+                // already the single expensive pass of the handshake.
+                val remoteSnapshot = rules.remoteSnapshot()
+                val allSpacesShowAll = remoteSnapshot.mode == DisplayMode.SHOW_ALL &&
+                    remoteSnapshot.userSpaces.values.all { it.mode == DisplayMode.SHOW_ALL }
+                val canPauseTargets = allSpacesShowAll && targets.isNotEmpty() && targets.all {
                     RuntimeProtocol.supportsSafetyPause(
                         it.state.name,
                         it.loadedVersionCode,
@@ -390,39 +424,45 @@ class ListCleanerApp : Application(), XposedServiceHelper.OnServiceListener {
                     getString(R.string.runtime_system_target_missing)
                 }
 
+                // The encoded payload and its digest are a pure function of the rule revision and
+                // the Root protection set, so repeated handshakes reuse them instead of
+                // re-encoding and re-digesting every space.
                 val revision = rules.revision.value
-                val config = rules.remoteSnapshot().copy(
-                    rootDisabledComponents = PersistentComponentStore(this@ListCleanerApp).disabledKeys()
-                ).validated()
-                val encoded = json.encodeToString(ModuleConfig.serializer(), config)
-                require(encoded.length <= RuleRepository.MAX_BACKUP_CHARS) {
-                    getString(R.string.runtime_config_transfer_too_large)
+                val rootKeys = PersistentComponentStore(this@ListCleanerApp).disabledKeys()
+                val encoded: String
+                val digest: String
+                if (revision == cachedConfigRevision && rootKeys == cachedConfigRootKeys) {
+                    encoded = requireNotNull(cachedConfigEncoded)
+                    digest = cachedConfigDigest
+                } else {
+                    val config = remoteSnapshot.copy(rootDisabledComponents = rootKeys).validated()
+                    encoded = json.encodeToString(ModuleConfig.serializer(), config)
+                    require(encoded.length <= RuleRepository.MAX_BACKUP_CHARS) {
+                        getString(R.string.runtime_config_transfer_too_large)
+                    }
+                    digest = RuntimeProtocol.digest(encoded)
+                    cachedConfigRevision = revision
+                    cachedConfigRootKeys = rootKeys
+                    cachedConfigEncoded = encoded
+                    cachedConfigDigest = digest
                 }
-                val digest = RuntimeProtocol.digest(encoded)
+
+                // Ready + identical payload + identical session/revision means the hooked process
+                // already confirmed exactly this configuration: nothing to write or query.
                 if (runtime.value.ready && runtime.value.digest == digest &&
                     acknowledgedSessionGeneration == session.generation &&
                     acknowledgedRevision == revision
                 ) return@withLock true
 
-                val canPause = config.mode == DisplayMode.SHOW_ALL &&
-                    config.userSpaces.values.all { it.mode == DisplayMode.SHOW_ALL } &&
-                    targets.isNotEmpty() && targets.all {
-                    RuntimeProtocol.supportsSafetyPause(
-                        it.state.name,
-                        it.loadedVersionCode,
-                        BuildConfig.HOOK_COMPAT_VERSION_CODE,
-                        BuildConfig.VERSION_CODE.toLong()
-                    )
-                }
                 val remoteEncoded = prefs.getString(RuleRepository.KEY_CONFIG, null)
                 if (remoteEncoded != encoded) {
                     check(writeRemoteSnapshot(prefs, encoded)) {
                         getString(
-                            if (canPause) R.string.runtime_pause_write_failed
+                            if (canPauseTargets) R.string.runtime_pause_write_failed
                             else R.string.runtime_remote_write_failed
                         )
                     }
-                    if (canPause) {
+                    if (canPauseTargets) {
                         publishFor(session, RuntimeStatus(message = getString(R.string.runtime_pause_submitted)))
                     }
                 }
@@ -514,6 +554,7 @@ class ListCleanerApp : Application(), XposedServiceHelper.OnServiceListener {
     private companion object {
         const val TAG = "ListCleaner.App"
         const val CONFIG_SYNC_DEBOUNCE_MS = 300L
+        const val OBSERVED_SYNC_DEBOUNCE_MS = 600L
     }
 }
 

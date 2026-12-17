@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -38,16 +40,6 @@ data class ModuleStatus(
     val error: String? = null
 ) {
     val missingScope: Set<String> get() = detection.recommended - grantedScope
-    val extraScope: Set<String> get() = grantedScope - detection.hosts.map { it.packageName }.toSet()
-    val resolverLoaded: Boolean get() = runningTargets.any { target ->
-        RuntimeProtocol.hookCompatible(
-            target.state,
-            target.version,
-            BuildConfig.HOOK_COMPAT_VERSION_CODE,
-            BuildConfig.VERSION_CODE.toLong()
-        ) &&
-            detection.hosts.any { host -> host.packageName != "system" && host.processName == target.processName }
-    }
     val outdated: Boolean get() = runningTargets.any {
         !RuntimeProtocol.hookCompatible(
             it.state,
@@ -65,9 +57,9 @@ internal class ModuleRuntimeController(
 ) {
     private val scopeDetector = ResolverScopeDetector(app)
     private var statusGeneration = 0L
-    private var updateGeneration = 0L
     private var scopeGeneration = 0L
     private var scopeRequestInFlight = false
+    private val detectionMutex = Mutex()
 
     @Volatile
     private var cachedDetection: ScopeDetection? = null
@@ -75,21 +67,20 @@ internal class ModuleRuntimeController(
     private val mutableStatus = MutableStateFlow(ModuleStatus())
     val status: StateFlow<ModuleStatus> = mutableStatus.asStateFlow()
 
-    private val mutableUpdating = MutableStateFlow(false)
-    val updating: StateFlow<Boolean> = mutableUpdating.asStateFlow()
 
-    private val mutableUpdateMessage = MutableStateFlow<String?>(null)
-    val updateMessage: StateFlow<String?> = mutableUpdateMessage.asStateFlow()
-
+    /**
+     * Read the service state and (optionally) the Resolver scope detection.
+     *
+     * [refreshDetection] is reserved for a new session binding and explicit "re-check"
+     * requests: it re-probes every Resolver host and therefore must not run on every resume.
+     */
     suspend fun readStatus(
         session: ServiceSession? = app.currentSession(),
         refreshDetection: Boolean = false
     ): ModuleStatus {
         val generation = ++statusGeneration
         val status = withContext(Dispatchers.IO) {
-            val detection = if (refreshDetection || cachedDetection == null) {
-                scopeDetector.detect().also { cachedDetection = it }
-            } else requireNotNull(cachedDetection)
+            val detection = scopeDetection(refreshDetection)
             var result = ModuleStatus(connected = session != null, detection = detection)
             val service = session?.service
             if (service != null) {
@@ -119,72 +110,34 @@ internal class ModuleRuntimeController(
                 requesting = scopeRequestInFlight
             )
         }
+        // Any completed read (full or lightweight) restarts the resume throttle window.
         return status
     }
 
-    fun refresh(sync: Boolean = true) {
-        scope.launch {
-            readStatus(refreshDetection = true)
-            if (sync) app.synchronize()
-        }
+    /**
+     * Resolver probes are expensive and shared by every status reader. Serialize them so a
+     * resume and a session binding cannot probe the same hosts concurrently; a lightweight read
+     * reuses the cached result whenever one exists.
+     */
+    private suspend fun scopeDetection(refresh: Boolean): ScopeDetection = detectionMutex.withLock {
+        if (!refresh) cachedDetection?.let { return@withLock it }
+        scopeDetector.detect().also { cachedDetection = it }
     }
 
     /**
-     * Multiple libxposed Java entries own independent system hooks in this module. A partial hot
-     * reload can update only some of them, leaving mixed generations in system_server. Therefore a
-     * hook compatibility bump is handled as a restart requirement. Manager-only APK updates keep
-     * the same HOOK_COMPAT_VERSION_CODE and continue without a restart.
+     * Complete check: re-detect the Resolver scope, read the service state and (optionally)
+     * transfer the configuration. Used by explicit "re-check", Scope requests and the first
+     * session binding.
      */
-    fun applyUpdate(onFinished: () -> Unit) {
-        if (mutableUpdating.value) return
-        val generation = ++updateGeneration
-        mutableUpdating.value = true
-        mutableUpdateMessage.value = app.getString(R.string.update_detecting_targets)
-        scope.launch {
-            val session = app.currentSession()
-            fun current(): Boolean = generation == updateGeneration && app.isCurrent(session)
-            try {
-                val active = session ?: error(app.getString(R.string.update_lsposed_disconnected))
-                val targets = withContext(Dispatchers.IO) { active.service.runningTargets }
-                if (!current()) return@launch
-                val pending = targets.filter {
-                    !RuntimeProtocol.hookCompatible(
-                        it.state.name,
-                        it.loadedVersionCode,
-                        BuildConfig.HOOK_COMPAT_VERSION_CODE,
-                        BuildConfig.VERSION_CODE.toLong()
-                    )
-                }
-                mutableUpdateMessage.value = if (pending.isEmpty()) {
-                    app.getString(R.string.update_nothing_pending)
-                } else {
-                    pending.joinToString("\n") { target ->
-                        app.getString(
-                            R.string.update_target_restart_required,
-                            target.processName,
-                            target.loadedVersionCode,
-                            BuildConfig.HOOK_COMPAT_VERSION_CODE
-                        )
-                    }
-                }
-                onFinished()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                Log.e(TAG, "Hook generation check failed", failure)
-                if (current()) {
-                    mutableUpdateMessage.value = app.getString(
-                        R.string.update_check_failed,
-                        app.getString(R.string.module_status_read_failed)
-                    )
-                }
-            } finally {
-                if (generation == updateGeneration) {
-                    if (!app.isCurrent(session)) mutableUpdateMessage.value = null
-                    mutableUpdating.value = false
-                }
-            }
-        }
+    suspend fun detect(sync: Boolean = true): ModuleStatus {
+        val status = readStatus(refreshDetection = true)
+        if (sync) app.synchronize()
+        return status
+    }
+
+    /** Fire-and-forget [detect] for UI callbacks that only need the side effects. */
+    fun refreshDetection(sync: Boolean = true) {
+        scope.launch { detect(sync) }
     }
 
     fun requestScope() {
@@ -198,7 +151,8 @@ internal class ModuleRuntimeController(
             try {
                 val active = session ?: error(app.getString(R.string.scope_lsposed_not_connected))
                 val service = active.service
-                val currentStatus = readStatus(active)
+                // A Scope request is an explicit check: re-detect hosts before recommending.
+                val currentStatus = readStatus(active, refreshDetection = true)
                 check(current()) { app.getString(R.string.scope_service_changed_retry) }
                 check(currentStatus.scopeKnown) { currentStatus.error ?: app.getString(R.string.scope_granted_read_failed) }
                 check(currentStatus.detection.recommended.isNotEmpty()) { app.getString(R.string.scope_no_auto_host) }
@@ -226,7 +180,9 @@ internal class ModuleRuntimeController(
                     }
                 }
                 check(current()) { app.getString(R.string.scope_service_changed_result) }
-                val refreshed = readStatus(active)
+                // Confirming a granted Scope requires re-probing the Resolver hosts; reusing the
+                // pre-request cache would always report the old "still missing" result.
+                val refreshed = readStatus(active, refreshDetection = true)
                 val message = when {
                     approved == null -> app.getString(R.string.scope_request_timeout)
                     !refreshed.scopeKnown -> app.getString(R.string.scope_result_unverified)
@@ -259,5 +215,6 @@ internal class ModuleRuntimeController(
 
     private companion object {
         const val TAG = "ListCleaner.ModuleRuntime"
+        /** Minimum interval between lifecycle-driven status reads. */
     }
 }

@@ -3,7 +3,6 @@ package com.yagay.ListCleaner.xposed
 import android.os.Process
 import android.util.Log
 import com.yagay.ListCleaner.data.RuleRepository
-import com.yagay.ListCleaner.domain.DisplayMode
 import com.yagay.ListCleaner.domain.ENTRY_RUNTIME_DEFINITIONS
 import com.yagay.ListCleaner.domain.EntryRuntimePath
 import com.yagay.ListCleaner.domain.IntentKind

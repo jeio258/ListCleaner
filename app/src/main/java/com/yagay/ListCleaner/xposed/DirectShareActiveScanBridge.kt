@@ -22,12 +22,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * modified by our normal filtering hooks. Never starts an app or share sheet.
  */
 internal object DirectShareActiveScanBridge {
-    const val STATUS_PREFIX = "direct_share_scan_status_user_"
     // AOSP registers this framework class in LocalServices; it is not in com.android.server.pm.
     internal const val SHORTCUT_SERVICE_INTERNAL_CLASS = "android.content.pm.ShortcutServiceInternal"
     private const val MAX_RESULTS_PER_QUERY = 2048
     private const val MAX_DISTINCT_RECORDS = ObservedEntryCacheCodec.MAX_ENTRIES
-    private const val STATUS_LIMIT = 200
     private val busy = AtomicBoolean(false)
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "LC-ActiveDirectShare").apply { isDaemon = true }

@@ -8,7 +8,8 @@ import com.yagay.ListCleaner.domain.IntentKind
 import com.yagay.ListCleaner.domain.AppType
 import com.yagay.ListCleaner.domain.AppTypeFilter
 import com.yagay.ListCleaner.domain.RuleBackup
-import com.yagay.ListCleaner.ui.groupCandidates
+import com.yagay.ListCleaner.ui.baseAppGroups
+import com.yagay.ListCleaner.ui.filterAppGroups
 import com.yagay.ListCleaner.ui.UiFilter
 import com.yagay.ListCleaner.ui.retainConfiguredCandidates
 import kotlinx.serialization.json.Json
@@ -24,8 +25,8 @@ class BehaviorRegressionTest {
                 evidence = listOf("activityEnabled=false", "appEnabled=false", "managerGranted=false"),
                 restricted = com.yagay.ListCleaner.domain.FilterPolicy.catalogRestricted(true, 10001, 10002))
             assertTrue(resolved.isCatalogCandidate)
-            assertEquals(1, groupCandidates(listOf(resolved), emptySet(), kind, "", UiFilter.ALL).size)
-            assertEquals(1, groupCandidates(listOf(resolved), setOf(resolved.rule), kind, "", UiFilter.ALL).size)
+            assertEquals(1, filterAppGroups(baseAppGroups(listOf(resolved)), emptySet(), kind, "", UiFilter.ALL).size)
+            assertEquals(1, filterAppGroups(baseAppGroups(listOf(resolved)), setOf(resolved.rule), kind, "", UiFilter.ALL).size)
         }
     }
 
@@ -34,7 +35,7 @@ class BehaviorRegressionTest {
             .copy(activityLabel = "Ask Gemini")
         assertTrue(entry.matchesQuery("ask gemini"))
         assertTrue(entry.matchesQuery("PROCESS_TEXTActivity"))
-        assertEquals(1, groupCandidates(listOf(entry), emptySet(), IntentKind.PROCESS_TEXT, "Gemini", UiFilter.ALL).size)
+        assertEquals(1, filterAppGroups(baseAppGroups(listOf(entry)), emptySet(), IntentKind.PROCESS_TEXT, "Gemini", UiFilter.ALL).size)
         assertTrue(listOf(entry).any { it.isCatalogCandidate && it.matchesQuery("Gemini") })
         assertFalse(entry.matchesQuery("absent label"))
     }
@@ -63,19 +64,19 @@ class BehaviorRegressionTest {
     @Test fun unmatchedSelectedRulesRemainVisibleInAllAndSelectedViews() {
         val old = candidate(IntentKind.BROWSER).copy(unavailable = true)
         val selected = setOf(old.rule)
-        assertEquals(listOf(old), groupCandidates(listOf(old), selected, null, "", UiFilter.ALL).single().components)
-        assertEquals(listOf(old), groupCandidates(listOf(old), selected, null, "", UiFilter.SHOW_SELECTED).single().components)
-        assertTrue(groupCandidates(listOf(old), selected, null, "", UiFilter.HIDE_SELECTED).isEmpty())
-        assertTrue(groupCandidates(listOf(old), emptySet(), null, "", UiFilter.SHOW_SELECTED).isEmpty())
+        assertEquals(listOf(old), filterAppGroups(baseAppGroups(listOf(old)), selected, null, "", UiFilter.ALL).single().components)
+        assertEquals(listOf(old), filterAppGroups(baseAppGroups(listOf(old)), selected, null, "", UiFilter.SHOW_SELECTED).single().components)
+        assertTrue(filterAppGroups(baseAppGroups(listOf(old)), selected, null, "", UiFilter.HIDE_SELECTED).isEmpty())
+        assertTrue(filterAppGroups(baseAppGroups(listOf(old)), emptySet(), null, "", UiFilter.SHOW_SELECTED).isEmpty())
     }
 
     @Test fun broadMatchesRemainNormalButRestrictedRulesNeedSelectedView() {
         val broad = candidate(IntentKind.OPEN).copy(broadMatch = true)
-        assertEquals(1, groupCandidates(listOf(broad), emptySet(), null, "", UiFilter.ALL).size)
+        assertEquals(1, filterAppGroups(baseAppGroups(listOf(broad)), emptySet(), null, "", UiFilter.ALL).size)
         val restricted = broad.copy(restricted = true)
-        assertTrue(groupCandidates(listOf(restricted), emptySet(), null, "", UiFilter.ALL).isEmpty())
-        assertTrue(groupCandidates(listOf(restricted), setOf(restricted.rule), null, "", UiFilter.ALL).isEmpty())
-        assertEquals(1, groupCandidates(listOf(restricted), setOf(restricted.rule), null, "", UiFilter.SHOW_SELECTED).size)
+        assertTrue(filterAppGroups(baseAppGroups(listOf(restricted)), emptySet(), null, "", UiFilter.ALL).isEmpty())
+        assertTrue(filterAppGroups(baseAppGroups(listOf(restricted)), setOf(restricted.rule), null, "", UiFilter.ALL).isEmpty())
+        assertEquals(1, filterAppGroups(baseAppGroups(listOf(restricted)), setOf(restricted.rule), null, "", UiFilter.SHOW_SELECTED).size)
     }
 
     @Test fun cancellingMissingRuleDoesNotLeaveHistoricalCandidates() {
@@ -86,9 +87,9 @@ class BehaviorRegressionTest {
 
     @Test fun unavailableSelectedRulesStillRespectCategoryAndSearch() {
         val old = candidate(IntentKind.OPEN).copy(unavailable = true)
-        assertTrue(groupCandidates(listOf(old), setOf(old.rule), IntentKind.BROWSER, "", UiFilter.SHOW_SELECTED).isEmpty())
-        assertTrue(groupCandidates(listOf(old), setOf(old.rule), null, "no match", UiFilter.SHOW_SELECTED).isEmpty())
-        assertEquals(1, groupCandidates(listOf(old), setOf(old.rule), IntentKind.OPEN, "example", UiFilter.SHOW_SELECTED).size)
+        assertTrue(filterAppGroups(baseAppGroups(listOf(old)), setOf(old.rule), IntentKind.BROWSER, "", UiFilter.SHOW_SELECTED).isEmpty())
+        assertTrue(filterAppGroups(baseAppGroups(listOf(old)), setOf(old.rule), null, "no match", UiFilter.SHOW_SELECTED).isEmpty())
+        assertEquals(1, filterAppGroups(baseAppGroups(listOf(old)), setOf(old.rule), IntentKind.OPEN, "example", UiFilter.SHOW_SELECTED).size)
     }
 
     @Test fun relativeStoredRuleUsesCanonicalIdentity() {
@@ -98,8 +99,8 @@ class BehaviorRegressionTest {
 
     @Test fun selectingInAllViewDoesNotRemoveAnApp() {
         val item = candidate(IntentKind.BROWSER)
-        assertEquals(groupCandidates(listOf(item), emptySet(), IntentKind.BROWSER, "", UiFilter.ALL),
-            groupCandidates(listOf(item), setOf(item.rule), IntentKind.BROWSER, "", UiFilter.ALL))
+        assertEquals(filterAppGroups(baseAppGroups(listOf(item)), emptySet(), IntentKind.BROWSER, "", UiFilter.ALL),
+            filterAppGroups(baseAppGroups(listOf(item)), setOf(item.rule), IntentKind.BROWSER, "", UiFilter.ALL))
     }
 
     @Test fun freshScanDoesNotBringBackUnselectedOldItems() {
@@ -168,7 +169,7 @@ class BehaviorRegressionTest {
     @Test fun categorySelectionDoesNotIncludeOtherKindsFromTheSameApp() {
         val share = candidate(IntentKind.SHARE)
         val browser = candidate(IntentKind.BROWSER)
-        val groups = groupCandidates(listOf(browser, share), emptySet(), IntentKind.SHARE, "", UiFilter.ALL)
+        val groups = filterAppGroups(baseAppGroups(listOf(browser, share)), emptySet(), IntentKind.SHARE, "", UiFilter.ALL)
         assertEquals(listOf(share), groups.single().components)
     }
 
@@ -176,15 +177,15 @@ class BehaviorRegressionTest {
         val share = candidate(IntentKind.SHARE)
         val browser = candidate(IntentKind.BROWSER)
         val other = candidate(IntentKind.OPEN, "com.other", "Alpha")
-        val groups = groupCandidates(listOf(browser, other, share), emptySet(), null, "", UiFilter.ALL)
+        val groups = filterAppGroups(baseAppGroups(listOf(browser, other, share)), emptySet(), null, "", UiFilter.ALL)
         assertEquals(listOf("com.other", "com.example"), groups.map { it.packageName })
         assertEquals(listOf(share, browser), groups.last().components)
     }
 
     @Test fun classNameSearchIsCaseInsensitiveAndStillRespectsCategory() {
         val share = candidate(IntentKind.SHARE)
-        assertEquals(listOf(share), groupCandidates(listOf(share), emptySet(), null, "shareactivity", UiFilter.ALL).single().components)
-        assertTrue(groupCandidates(listOf(share), emptySet(), IntentKind.OPEN, "shareactivity", UiFilter.ALL).isEmpty())
+        assertEquals(listOf(share), filterAppGroups(baseAppGroups(listOf(share)), emptySet(), null, "shareactivity", UiFilter.ALL).single().components)
+        assertTrue(filterAppGroups(baseAppGroups(listOf(share)), emptySet(), IntentKind.OPEN, "shareactivity", UiFilter.ALL).isEmpty())
     }
 
     @Test fun missingSelectedRuleRemainsManageable() {

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.os.Process
 import android.util.Log
-import android.content.pm.PackageManager
 import android.os.UserHandle
 import com.yagay.ListCleaner.domain.ComponentCandidate
 import com.yagay.ListCleaner.domain.ComponentRule

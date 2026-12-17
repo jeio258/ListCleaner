@@ -30,11 +30,3 @@ fun IntentKind.priorityCapability(): PriorityCapability = when (this) {
 
 fun IntentKind.supportsPriorityEditing(): Boolean =
     priorityCapability() != PriorityCapability.UNSUPPORTED
-
-fun IntentKind.supportsTitleEditing(): Boolean = this in setOf(
-    IntentKind.SHARE, IntentKind.SHARE_MULTIPLE, IntentKind.OPEN, IntentKind.EDIT,
-    IntentKind.PICK, IntentKind.SEND_TO,
-    IntentKind.BROWSER, IntentKind.DEEP_LINK, IntentKind.DIAL,
-    IntentKind.CAPTURE_IMAGE, IntentKind.CAPTURE_VIDEO, IntentKind.RECORD_AUDIO,
-    IntentKind.PROCESS_TEXT,
-)

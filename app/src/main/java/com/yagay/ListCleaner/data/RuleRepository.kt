@@ -5,12 +5,10 @@ import com.yagay.ListCleaner.R
 import com.yagay.ListCleaner.domain.AndroidUid
 import com.yagay.ListCleaner.domain.BrowserLinkConfig
 import com.yagay.ListCleaner.domain.ComponentRule
-import com.yagay.ListCleaner.domain.CustomOpenDefinition
 import com.yagay.ListCleaner.domain.DisplayMode
 import com.yagay.ListCleaner.domain.IntentKind
 import com.yagay.ListCleaner.domain.isSelectableEntryKind
 import com.yagay.ListCleaner.domain.ModuleConfig
-import com.yagay.ListCleaner.domain.OpenPreset
 import com.yagay.ListCleaner.domain.OpenTypeConfig
 import com.yagay.ListCleaner.domain.PackageIdentity
 import com.yagay.ListCleaner.domain.PriorityConfig
@@ -23,11 +21,13 @@ import com.yagay.ListCleaner.domain.UserSpaceRules
 import com.yagay.ListCleaner.domain.LegacyDirectShareRuleCleanup
 import com.yagay.ListCleaner.domain.toSpaceRules
 import com.yagay.ListCleaner.domain.EntryGroup
-import com.yagay.ListCleaner.domain.normalizeBrowserHost
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -43,7 +43,17 @@ data class SpaceBackupPreview(
 data class SpaceBackupInspection(
     val version: Int,
     val spaces: List<SpaceBackupPreview>,
+    /** True for a legacy single-space [RuleBackup] archive (v1–14), false for [MultiSpaceBackup]. */
+    val legacySingleSpace: Boolean = false,
 )
+
+/**
+ * A portable archive without the multi-space discriminator is a legacy single-space [RuleBackup].
+ * Malformed or non-string discriminators are treated as legacy so the caller keeps reporting the
+ * same version/validation errors it always did.
+ */
+internal fun isLegacySingleSpaceArchive(root: JsonObject): Boolean =
+    (root["format"] as? JsonPrimitive)?.contentOrNull != MultiSpaceBackup.FORMAT
 
 class RuleRepository(context: Context) {
     private val appContext = context.applicationContext
@@ -51,40 +61,16 @@ class RuleRepository(context: Context) {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
     // v13 discriminator and version MUST be present, even though their Kotlin fields have defaults.
     private val portableBackupJson = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
-    private val initialConfig = loadInitialConfig().let { loaded ->
-        // One-time upgrade of the old implicit SHOW_ALL profile default.
-        // Leave explicit SHOW_SELECTED choices intact.
-        val config = if (!prefs.getBoolean("profile_hide_selected_default_v1", false)) {
-            val upgraded = loaded.copy(
-                mode = if (loaded.mode == DisplayMode.SHOW_ALL) DisplayMode.HIDE_SELECTED else loaded.mode,
-                userSpaces = loaded.userSpaces.mapValues { (_, space) ->
-                    if (space.mode == DisplayMode.SHOW_ALL) space.copy(mode = DisplayMode.HIDE_SELECTED) else space
-                }
-            )
-            prefs.edit().putString(KEY_LOCAL_CONFIG, json.encodeToString(ModuleConfig.serializer(), upgraded))
-                .putBoolean("profile_hide_selected_default_v1", true).commit()
-            upgraded
-        } else loaded
-        val canonical = config.copy(
-            rules = config.rules.mapNotNull { ComponentRule.fromId(it.id) }.toSet(),
-            userSpaces = config.userSpaces.mapValues { (_, space) ->
-                space.copy(rules = space.rules.mapNotNull { ComponentRule.fromId(it.id) }.toSet())
-            }
-        )
-        if (prefs.getBoolean(KEY_DIRECT_SHARE_LEGACY_CLEANUP_V1, false)) canonical
-        else {
-            // The first start of this version retires every previously selected Direct Share
-            // rule across user spaces. Persist the migration marker atomically with the rules:
-            // later newly selected Direct Share targets must survive normal app restarts.
-            val cleaned = LegacyDirectShareRuleCleanup.remove(canonical).validated()
-            val encoded = json.encodeToString(ModuleConfig.serializer(), cleaned)
-            check(prefs.edit()
-                .putString(KEY_LOCAL_CONFIG, encoded)
-                .putBoolean(KEY_DIRECT_SHARE_LEGACY_CLEANUP_V1, true)
-                .commit()) { "Unable to commit Direct Share legacy rule cleanup" }
-            cleaned
-        }
-    }
+    // SharedPreferences returns a stable string until a write. Validate a given snapshot only
+    // once so repeated runtime handshakes do not decode megabytes of JSON. Declared before
+    // [initialConfig] because the construction path seeds it with the value it already decoded.
+    private var validatedLocalJson: String? = null
+    private var validatedLocalResult: Boolean = false
+    private var localSnapshotKey: LocalSnapshotKey? = null
+    private var localSnapshotCache: ModuleConfig? = null
+    private var remoteSnapshotEpoch = 0L
+    private var remoteSnapshotCache: RemoteSnapshotCache? = null
+    private val initialConfig = prepareInitialConfig(loadInitialConfig())
     /** Each Android user has independent rules; 0 is always the legacy-compatible base. */
     private val storedSpaces = mutableMapOf<Int, UserSpaceRules>().apply {
         put(0, initialConfig.toSpaceRules())
@@ -114,10 +100,14 @@ class RuleRepository(context: Context) {
         mutableBrowserLinks.value = next.browserLinks
         mutableDiagnostic.value = next.diagnostic
         mutableHiddenFromApps.value = next.hiddenFromApps
-        mutableSurfaceFilters.value = next.surfaceFilters
+        mutableSystemUi.value = next.systemUi
         mutableVisibilityScopes.value = next.visibilityCompat.scopes
         mutableVisibilityFullPackages.value = derivedVisibility[userId].orEmpty()
-        persistLocalSnapshot()
+        remoteSnapshotEpoch++
+        // A switch only re-orders per-user settings that every edit already persisted, so it must
+        // not write: a write here would materialize a local configuration and silently skip the
+        // pending remote-recovery decision on a fresh install. The revision bump is what triggers
+        // the unified runtime synchronization.
         // Publish the user identity after all per-user StateFlows are loaded.
         mutableActiveUser.value = userId
         mutableRevision.value++
@@ -134,7 +124,7 @@ class RuleRepository(context: Context) {
     private val mutableBrowserLinks = MutableStateFlow(initialConfig.browserLinks)
     private val mutableDiagnostic = MutableStateFlow(initialConfig.diagnostic)
     private val mutableHiddenFromApps = MutableStateFlow(initialConfig.hiddenFromApps)
-    private val mutableSurfaceFilters = MutableStateFlow(initialConfig.surfaceFilters)
+    private val mutableSystemUi = MutableStateFlow(initialConfig.systemUi)
     private val mutableVisibilityScopes = MutableStateFlow(initialConfig.visibilityCompat.scopes)
     private val mutableVisibilityFullPackages = MutableStateFlow<Map<VisibilityScope, Set<String>>>(emptyMap())
 
@@ -142,10 +132,9 @@ class RuleRepository(context: Context) {
     val directShareTypes: StateFlow<com.yagay.ListCleaner.domain.DirectShareTypeConfig> = mutableDirectShareTypes.asStateFlow()
     val browserLinks: StateFlow<BrowserLinkConfig> = mutableBrowserLinks.asStateFlow()
     val hiddenFromApps: StateFlow<Set<String>> = mutableHiddenFromApps.asStateFlow()
-    val surfaceFilters: StateFlow<com.yagay.ListCleaner.domain.SurfaceFilterConfig> =
-        mutableSurfaceFilters.asStateFlow()
+    val systemUi: StateFlow<com.yagay.ListCleaner.domain.SystemUiConfig> =
+        mutableSystemUi.asStateFlow()
     val visibilityScopes: StateFlow<Set<VisibilityScope>> = mutableVisibilityScopes.asStateFlow()
-    val visibilityFullPackages: StateFlow<Map<VisibilityScope, Set<String>>> = mutableVisibilityFullPackages.asStateFlow()
     val rules: StateFlow<Set<ComponentRule>> = mutableRules.asStateFlow()
     val displayMode: StateFlow<DisplayMode> = mutableMode.asStateFlow()
     val modeOverrides: StateFlow<Map<IntentKind, DisplayMode>> = mutableModeOverrides.asStateFlow()
@@ -155,11 +144,6 @@ class RuleRepository(context: Context) {
     val diagnosticMode: StateFlow<Boolean> = mutableDiagnostic.asStateFlow()
     private val mutableRevision = MutableStateFlow(0L)
     val revision: StateFlow<Long> = mutableRevision.asStateFlow()
-    // SharedPreferences returns a stable string until a write. Validate a given snapshot only
-    // once so repeated runtime handshakes do not decode megabytes of JSON.
-    private var validatedLocalJson: String? = null
-    private var validatedLocalResult: Boolean = false
-
     init {
         if (!prefs.contains(KEY_LOCAL_CONFIG) && hasLegacyLocalConfiguration()) {
             persistLocalSnapshot()
@@ -173,17 +157,82 @@ class RuleRepository(context: Context) {
             prefs.contains(KEY_BROWSER_LINKS) || prefs.contains(KEY_VISIBILITY_SCOPES) ||
             prefs.contains(KEY_TILES) || prefs.contains(KEY_DEFAULT_OPEN)
 
-    private fun loadInitialConfig(): ModuleConfig {
+    /** Result of the one construction-time read, so the stored JSON is never decoded twice. */
+    private class InitialLoad(
+        val config: ModuleConfig,
+        val storedJson: String?,
+        val storedJsonValid: Boolean,
+    )
+
+    /**
+     * One-time upgrade of data written by earlier versions, applied as a single non-blocking
+     * write: startup must never fsync on the main thread, and both migration markers land in the
+     * same file transaction as the configuration they describe. Re-running an interrupted
+     * migration is idempotent, so an asynchronous write is safe.
+     */
+    private fun prepareInitialConfig(load: InitialLoad): ModuleConfig {
+        // Remember what construction already decoded: the stored JSON is either the configuration
+        // validated above or a corrupt value that must keep being reported as corrupt.
+        load.storedJson?.let { stored ->
+            validatedLocalJson = stored
+            validatedLocalResult = load.storedJsonValid
+        }
+        val hideSelectedDefaultApplied = prefs.getBoolean(KEY_PROFILE_DEFAULT_V1, false)
+        val directShareCleanupApplied = prefs.getBoolean(KEY_DIRECT_SHARE_LEGACY_CLEANUP_V1, false)
+        val storedJsonCorrupt = load.storedJson != null && !load.storedJsonValid
+        val canonical = load.config.copy(
+            rules = load.config.rules.mapNotNull { ComponentRule.fromId(it.id) }.toSet(),
+            userSpaces = load.config.userSpaces.mapValues { (_, space) ->
+                space.copy(rules = space.rules.mapNotNull { ComponentRule.fromId(it.id) }.toSet())
+            }
+        )
+        if (hideSelectedDefaultApplied && directShareCleanupApplied) return canonical
+        if (storedJsonCorrupt) {
+            // A corrupt snapshot must never be overwritten here: recovery still has to report it.
+            // Both markers stay unset, so the one-time migrations run against whatever valid
+            // configuration a later recovery or edit persists.
+            return canonical
+        }
+        // One-time upgrade of the old implicit SHOW_ALL profile default.
+        // Leave explicit SHOW_SELECTED choices intact.
+        val upgraded = if (hideSelectedDefaultApplied) canonical else canonical.copy(
+            mode = if (canonical.mode == DisplayMode.SHOW_ALL) DisplayMode.HIDE_SELECTED else canonical.mode,
+            userSpaces = canonical.userSpaces.mapValues { (_, space) ->
+                if (space.mode == DisplayMode.SHOW_ALL) space.copy(mode = DisplayMode.HIDE_SELECTED) else space
+            }
+        )
+        // The first start of this version retires every previously selected Direct Share rule
+        // across user spaces. Later newly selected Direct Share targets must survive restarts.
+        val migrated = if (directShareCleanupApplied) upgraded
+        else LegacyDirectShareRuleCleanup.remove(upgraded).validated()
+        val encoded = json.encodeToString(ModuleConfig.serializer(), migrated)
+        prefs.edit()
+            .putString(KEY_LOCAL_CONFIG, encoded)
+            .putBoolean(KEY_PROFILE_DEFAULT_V1, true)
+            .putBoolean(KEY_DIRECT_SHARE_LEGACY_CLEANUP_V1, true)
+            .apply()
+        validatedLocalJson = encoded
+        validatedLocalResult = true
+        return migrated
+    }
+
+    private fun loadInitialConfig(): InitialLoad {
         prefs.getString(KEY_LOCAL_CONFIG, null)?.let { encoded ->
             if (encoded.length <= MAX_BACKUP_CHARS) {
                 runCatching {
                     json.decodeFromString(ModuleConfig.serializer(), encoded)
                         .copy(managerAppId = -1, rootDisabledComponents = null)
                         .validated()
-                }.getOrNull()?.let { return it }
+                }.getOrNull()?.let { return InitialLoad(it, encoded, storedJsonValid = true) }
             }
+            // Corrupt or oversized: keep the raw value so construction is not repeated and the
+            // corruption stays visible to recovery.
+            return loadLegacyConfig(encoded)
         }
+        return loadLegacyConfig(null)
+    }
 
+    private fun loadLegacyConfig(storedJson: String?): InitialLoad {
         val legacyRules = prefs.getStringSet(KEY_RULES, emptySet()).orEmpty()
             .mapNotNull(ComponentRule::fromId).toSet()
         val legacyMode = DisplayMode.fromStored(
@@ -208,16 +257,20 @@ class RuleRepository(context: Context) {
         val legacyScopes = prefs.getStringSet(KEY_VISIBILITY_SCOPES, emptySet()).orEmpty()
             .mapNotNull { name -> runCatching { VisibilityScope.valueOf(name) }.getOrNull() }
             .toSet()
-        return ModuleConfig(
-            rules = legacyRules,
-            mode = legacyMode,
-            priorities = legacyPriorities,
-            diagnostic = prefs.getBoolean(KEY_DIAGNOSTIC, false),
-            hiddenFromApps = legacyHidden,
-            openTypes = legacyOpenTypes,
-            browserLinks = legacyBrowserLinks,
-            visibilityCompat = VisibilityCompatConfig(scopes = legacyScopes),
-        ).validated()
+        return InitialLoad(
+            ModuleConfig(
+                rules = legacyRules,
+                mode = legacyMode,
+                priorities = legacyPriorities,
+                diagnostic = prefs.getBoolean(KEY_DIAGNOSTIC, false),
+                hiddenFromApps = legacyHidden,
+                openTypes = legacyOpenTypes,
+                browserLinks = legacyBrowserLinks,
+                visibilityCompat = VisibilityCompatConfig(scopes = legacyScopes),
+            ).validated(),
+            storedJson = storedJson,
+            storedJsonValid = false,
+        )
     }
 
     /**
@@ -259,9 +312,18 @@ class RuleRepository(context: Context) {
         replaceSpaceSettings(restored, restored.keys, replaceAll = true)
     }
 
-    /** Publish every space atomically, never just the one currently displayed in the UI. */
+    /**
+     * Publish every space atomically, never just the one currently displayed in the UI.
+     * The validated result is cached per local snapshot instance and per space/visibility
+     * epoch so one synchronize pass does not rebuild and re-validate the same config twice.
+     */
     @Synchronized fun remoteSnapshot(): ModuleConfig {
-        val active = localSnapshot().copy(
+        val local = localSnapshot()
+        remoteSnapshotCache?.let { cached ->
+            if (cached.epoch == remoteSnapshotEpoch && cached.userId == activeUserId &&
+                cached.local === local) return cached.config
+        }
+        val active = local.copy(
             visibilityCompat = VisibilityCompatConfig(
                 scopes = mutableVisibilityScopes.value.toSet(),
                 fullPackages = mutableVisibilityFullPackages.value.mapValues { it.value.toSet() }
@@ -278,27 +340,78 @@ class RuleRepository(context: Context) {
             ))
         }
         val primary = (scoped[0] ?: UserSpaceRules()).toModuleConfig()
-        return primary.copy(
+        val config = primary.copy(
             managerAppId = AndroidUid.appId(android.os.Process.myUid()),
             userSpaces = scoped.filterKeys { it != 0 },
         ).validated()
+        remoteSnapshotCache = RemoteSnapshotCache(remoteSnapshotEpoch, activeUserId, local, config)
+        return config
     }
 
-    private fun localSnapshot(): ModuleConfig = ModuleConfig(
-        rules = mutableRules.value.toSet(),
-        mode = mutableMode.value,
-        modeOverrides = mutableModeOverrides.value,
-        disabledEntryGroups = mutableDisabledEntryGroups.value,
-        disabledEntryKinds = mutableDisabledEntryKinds.value,
-        priorities = mutablePriorities.value,
-        diagnostic = mutableDiagnostic.value,
-        hiddenFromApps = mutableHiddenFromApps.value.toSet(),
-        surfaceFilters = mutableSurfaceFilters.value,
-        openTypes = mutableOpenTypes.value,
-        directShareTypes = mutableDirectShareTypes.value,
-        browserLinks = mutableBrowserLinks.value,
-        visibilityCompat = VisibilityCompatConfig(scopes = mutableVisibilityScopes.value.toSet()),
-    ).validated()
+    private class RemoteSnapshotCache(
+        val epoch: Long,
+        val userId: Int,
+        val local: ModuleConfig,
+        val config: ModuleConfig,
+    )
+
+    /** Every observable field that [localSnapshot] folds into one validated config. */
+    private data class LocalSnapshotKey(
+        val rules: Set<ComponentRule>,
+        val mode: DisplayMode,
+        val modeOverrides: Map<IntentKind, DisplayMode>,
+        val disabledEntryGroups: Set<EntryGroup>,
+        val disabledEntryKinds: Set<IntentKind>,
+        val priorities: PriorityConfig,
+        val diagnostic: Boolean,
+        val hiddenFromApps: Set<String>,
+        val systemUi: com.yagay.ListCleaner.domain.SystemUiConfig,
+        val openTypes: OpenTypeConfig,
+        val directShareTypes: com.yagay.ListCleaner.domain.DirectShareTypeConfig,
+        val browserLinks: BrowserLinkConfig,
+        val visibilityScopes: Set<VisibilityScope>,
+    )
+
+    /**
+     * One validated snapshot per observable state. Repeated reads (space switch, persistence,
+     * runtime handshakes) reuse it instead of re-running the full legacy migration chain.
+     */
+    private fun localSnapshot(): ModuleConfig {
+        val key = LocalSnapshotKey(
+            mutableRules.value,
+            mutableMode.value,
+            mutableModeOverrides.value,
+            mutableDisabledEntryGroups.value,
+            mutableDisabledEntryKinds.value,
+            mutablePriorities.value,
+            mutableDiagnostic.value,
+            mutableHiddenFromApps.value,
+            mutableSystemUi.value,
+            mutableOpenTypes.value,
+            mutableDirectShareTypes.value,
+            mutableBrowserLinks.value,
+            mutableVisibilityScopes.value,
+        )
+        if (key == localSnapshotKey) localSnapshotCache?.let { return it }
+        val computed = ModuleConfig(
+            rules = key.rules.toSet(),
+            mode = key.mode,
+            modeOverrides = key.modeOverrides,
+            disabledEntryGroups = key.disabledEntryGroups,
+            disabledEntryKinds = key.disabledEntryKinds,
+            priorities = key.priorities,
+            diagnostic = key.diagnostic,
+            hiddenFromApps = key.hiddenFromApps.toSet(),
+            systemUi = key.systemUi,
+            openTypes = key.openTypes,
+            directShareTypes = key.directShareTypes,
+            browserLinks = key.browserLinks,
+            visibilityCompat = VisibilityCompatConfig(scopes = key.visibilityScopes.toSet()),
+        ).validated()
+        localSnapshotKey = key
+        localSnapshotCache = computed
+        return computed
+    }
 
     private fun persistPrepared(config: ModuleConfig, durable: Boolean = false) {
         val local = config.copy(
@@ -310,6 +423,7 @@ class RuleRepository(context: Context) {
         val previous = storedSpaces[activeUserId]
         try {
             storedSpaces[activeUserId] = local.toSpaceRules()
+            remoteSnapshotEpoch++
             val primary = (storedSpaces[0] ?: UserSpaceRules()).toModuleConfig()
                 .copy(userSpaces = storedSpaces.filterKeys { it != 0 }).validated()
             val encoded = json.encodeToString(ModuleConfig.serializer(), primary)
@@ -345,34 +459,33 @@ class RuleRepository(context: Context) {
     @Synchronized fun applyModesForSpace(
         userId: Int,
         disabledKinds: Set<IntentKind>?,
-        disabledSurfaces: Set<com.yagay.ListCleaner.domain.SurfaceKind>?,
     ): Boolean {
         if (userId != activeUserId) return false
         val current = localSnapshot()
-        val next = current.withModeDisables(disabledKinds, disabledSurfaces)
+        val next = current.withModeDisables(disabledKinds)
         if (next == current) return true
         persistPrepared(next, durable = true)
         mutableDisabledEntryKinds.value = next.disabledEntryKinds
         mutableDisabledEntryGroups.value = next.disabledEntryGroups
-        mutableSurfaceFilters.value = next.surfaceFilters
+        mutableSystemUi.value = next.systemUi
         mutableRevision.value++
         return true
     }
 
-    /** Space-checked replacement for asynchronous UI edits of surface policies. */
-    @Synchronized fun setSurfaceFiltersForSpace(
+    /** Space-checked replacement for asynchronous UI edits of SystemUI policies. */
+    @Synchronized fun setSystemUiForSpace(
         userId: Int,
-        value: com.yagay.ListCleaner.domain.SurfaceFilterConfig,
+        value: com.yagay.ListCleaner.domain.SystemUiConfig,
     ): Boolean {
         if (userId != activeUserId) return false
-        setSurfaceFilters(value)
+        setSystemUi(value)
         return true
     }
 
-    @Synchronized fun setSurfaceFilters(value: com.yagay.ListCleaner.domain.SurfaceFilterConfig) {
+    @Synchronized fun setSystemUi(value: com.yagay.ListCleaner.domain.SystemUiConfig) {
         val validated = value.validated()
-        if (validated == mutableSurfaceFilters.value) return
-        mutableSurfaceFilters.value = validated
+        if (validated == mutableSystemUi.value) return
+        mutableSystemUi.value = validated
         persistLocalSnapshot()
         mutableRevision.value++
     }
@@ -381,14 +494,6 @@ class RuleRepository(context: Context) {
         val valid = normalizeHiddenApps(packages)
         if (valid == mutableHiddenFromApps.value) return
         mutableHiddenFromApps.value = valid
-        persistLocalSnapshot()
-        mutableRevision.value++
-    }
-
-    @Synchronized fun setVisibilityScopes(scopes: Set<VisibilityScope>) {
-        val valid = scopes.toSet()
-        if (valid == mutableVisibilityScopes.value) return
-        mutableVisibilityScopes.value = valid
         persistLocalSnapshot()
         mutableRevision.value++
     }
@@ -403,201 +508,7 @@ class RuleRepository(context: Context) {
         if (next == mutableVisibilityFullPackages.value) return
         mutableVisibilityFullPackages.value = next
         derivedVisibility[activeUserId] = next
-        mutableRevision.value++
-    }
-
-    @Synchronized fun setCustomOpenDefinition(preset: OpenPreset, definition: CustomOpenDefinition?) {
-        require(preset.isCustom) { appContext.getString(R.string.repo_custom_slot_only) }
-        val current = mutableOpenTypes.value
-        val definitions = current.customDefinitions.toMutableMap()
-        val rules = current.rules.toMutableMap()
-        val priorities = current.priorities.toMutableMap()
-        val shareKey = "preset:${preset.name}"
-        val shareRules = current.shareRules.mapValues { (_, types) ->
-            if (definition == null) types - shareKey else types
-        }.filterValues { it.isNotEmpty() }
-        val sharePriorities = current.sharePriorities.mapValues { (_, types) ->
-            if (definition == null) types - shareKey else types
-        }.filterValues { it.isNotEmpty() }
-        if (definition == null) {
-            definitions.remove(preset)
-            rules.remove(preset)
-            priorities.remove(preset)
-        } else definitions[preset] = definition.validated()
-        setOpenTypes(current.copy(
-            rules = rules, priorities = priorities, customDefinitions = definitions,
-            shareRules = shareRules, sharePriorities = sharePriorities,
-        ))
-    }
-
-    @Synchronized fun setOpenTypeSelected(preset: OpenPreset, rules: Collection<ComponentRule>, selected: Boolean) {
-        require(preset != OpenPreset.BROWSER)
-        if (preset.isCustom) require(preset in mutableOpenTypes.value.customDefinitions) {
-            appContext.getString(R.string.repo_custom_type_not_configured)
-        }
-        val ids = rules.filter { it.kind == IntentKind.OPEN && it.isValid() }
-            .map { requireNotNull(ComponentRule.fromId(it.id)).id }.toSet()
-        if (ids.isEmpty()) return
-        val map = mutableOpenTypes.value.rules.toMutableMap()
-        val nextSet = map[preset].orEmpty().toMutableSet().apply {
-            if (selected) addAll(ids) else removeAll(ids)
-        }
-        if (nextSet.isEmpty()) map.remove(preset) else map[preset] = nextSet
-        setOpenTypes(mutableOpenTypes.value.copy(rules = map))
-    }
-
-    @Synchronized fun toggleOpenType(preset: OpenPreset, rule: ComponentRule) {
-        require(preset != OpenPreset.BROWSER && rule.kind == IntentKind.OPEN && rule.isValid())
-        setOpenTypeSelected(preset, listOf(rule), rule.id !in mutableOpenTypes.value.rules[preset].orEmpty())
-    }
-
-    @Synchronized fun invertOpenTypeSelected(preset: OpenPreset, rules: Collection<ComponentRule>) {
-        require(preset != OpenPreset.BROWSER)
-        if (preset.isCustom) require(preset in mutableOpenTypes.value.customDefinitions) {
-            appContext.getString(R.string.repo_custom_type_not_configured)
-        }
-        val valid = rules.filter { it.kind == IntentKind.OPEN && it.isValid() }
-            .map { requireNotNull(ComponentRule.fromId(it.id)).id }.distinct()
-        if (valid.isEmpty()) return
-        val map = mutableOpenTypes.value.rules.toMutableMap()
-        val nextSet = map[preset].orEmpty().toMutableSet().apply {
-            valid.forEach { if (!add(it)) remove(it) }
-        }
-        if (nextSet.isEmpty()) map.remove(preset) else map[preset] = nextSet
-        setOpenTypes(mutableOpenTypes.value.copy(rules = map))
-    }
-
-    @Synchronized fun setOpenTypePriority(preset: OpenPreset, packages: List<String>) {
-        require(preset != OpenPreset.BROWSER)
-        if (preset.isCustom) require(preset in mutableOpenTypes.value.customDefinitions) {
-            appContext.getString(R.string.repo_custom_type_not_configured)
-        }
-        val map = mutableOpenTypes.value.priorities.toMutableMap().apply {
-            if (packages.isEmpty()) remove(preset) else put(preset, packages.toList())
-        }
-        setOpenTypes(mutableOpenTypes.value.copy(priorities = map))
-    }
-
-    @Synchronized fun setShareTypeSelected(
-        kind: IntentKind, key: String, rules: Collection<ComponentRule>, selected: Boolean,
-    ) {
-        require(kind in setOf(IntentKind.SHARE, IntentKind.SHARE_MULTIPLE))
-        require(com.yagay.ListCleaner.domain.validShareTypeKey(key))
-        val ids = rules.filter { it.kind == kind && it.isValid() }.map { it.id }.toSet()
-        if (ids.isEmpty()) return
-        val current = mutableOpenTypes.value
-        val byKind = current.shareRules[kind].orEmpty().toMutableMap()
-        val updated = byKind[key].orEmpty().toMutableSet().apply {
-            if (selected) addAll(ids) else removeAll(ids)
-        }
-        if (updated.isEmpty()) byKind.remove(key) else byKind[key] = updated
-        val all = current.shareRules.toMutableMap()
-        if (byKind.isEmpty()) all.remove(kind) else all[kind] = byKind
-        setOpenTypes(current.copy(shareRules = all))
-    }
-
-    @Synchronized fun setShareTypePriority(kind: IntentKind, key: String, packages: List<String>) {
-        require(kind in setOf(IntentKind.SHARE, IntentKind.SHARE_MULTIPLE))
-        require(com.yagay.ListCleaner.domain.validShareTypeKey(key))
-        val current = mutableOpenTypes.value
-        val byKind = current.sharePriorities[kind].orEmpty().toMutableMap()
-        if (packages.isEmpty()) byKind.remove(key) else byKind[key] = packages.distinct()
-        val all = current.sharePriorities.toMutableMap()
-        if (byKind.isEmpty()) all.remove(kind) else all[kind] = byKind
-        setOpenTypes(current.copy(sharePriorities = all))
-    }
-
-    private fun setOpenTypes(value: OpenTypeConfig) {
-        val next = value.validated()
-        if (next == mutableOpenTypes.value) return
-        mutableOpenTypes.value = next
-        persistLocalSnapshot()
-        mutableRevision.value++
-    }
-
-    /** Same rules/draft semantics as Open with: per-type selection is separate. */
-    @Synchronized fun setDirectShareTypeSelected(
-        type: com.yagay.ListCleaner.domain.DirectShareType,
-        rules: Collection<ComponentRule>,
-        selected: Boolean,
-    ) {
-        val ids = rules.filter { it.kind == IntentKind.DIRECT_SHARE && it.isValid() }
-            .mapNotNull { ComponentRule.fromId(it.id)?.id }.toSet()
-        if (ids.isEmpty()) return
-        val current = mutableDirectShareTypes.value
-        val map = current.rules.toMutableMap()
-        val updated = map[type].orEmpty().toMutableSet().apply {
-            if (selected) addAll(ids) else removeAll(ids)
-        }
-        if (updated.isEmpty()) map.remove(type) else map[type] = updated
-        val next = current.copy(rules = map).validated()
-        if (next == current) return
-        mutableDirectShareTypes.value = next
-        persistLocalSnapshot()
-        mutableRevision.value++
-    }
-
-    @Synchronized fun setBrowserHosts(hosts: Set<String>) {
-        val normalized = hosts.map { requireNotNull(normalizeBrowserHost(it)) { "invalid_browser_host" } }.toSet()
-        require(normalized.size <= BrowserLinkConfig.MAX_HOSTS) { "too_many_browser_hosts" }
-        val current = mutableBrowserLinks.value
-        setBrowserLinks(
-            current.copy(
-                hosts = normalized,
-                rules = current.rules.filterKeys { it in normalized },
-                priorities = current.priorities.filterKeys { it in normalized }
-            )
-        )
-    }
-
-    @Synchronized fun setBrowserHostSelected(host: String, rules: Collection<ComponentRule>, selected: Boolean) {
-        val normalized = requireNotNull(normalizeBrowserHost(host)) { "invalid_browser_host" }
-        require(normalized in mutableBrowserLinks.value.hosts) { "browser_host_not_configured" }
-        val ids = rules.filter { it.kind == IntentKind.DEEP_LINK && it.isValid() }
-            .map { requireNotNull(ComponentRule.fromId(it.id)).id }.toSet()
-        if (ids.isEmpty()) return
-        val map = mutableBrowserLinks.value.rules.toMutableMap()
-        val next = map[normalized].orEmpty().toMutableSet().apply {
-            if (selected) addAll(ids) else removeAll(ids)
-        }
-        if (next.isEmpty()) map.remove(normalized) else map[normalized] = next
-        setBrowserLinks(mutableBrowserLinks.value.copy(rules = map))
-    }
-
-    @Synchronized fun toggleBrowserHost(host: String, rule: ComponentRule) {
-        val normalized = requireNotNull(normalizeBrowserHost(host)) { "invalid_browser_host" }
-        require(rule.kind == IntentKind.DEEP_LINK && rule.isValid())
-        setBrowserHostSelected(normalized, listOf(rule), rule.id !in mutableBrowserLinks.value.rules[normalized].orEmpty())
-    }
-
-    @Synchronized fun invertBrowserHostSelected(host: String, rules: Collection<ComponentRule>) {
-        val normalized = requireNotNull(normalizeBrowserHost(host)) { "invalid_browser_host" }
-        require(normalized in mutableBrowserLinks.value.hosts) { "browser_host_not_configured" }
-        val valid = rules.filter { it.kind == IntentKind.DEEP_LINK && it.isValid() }
-            .map { requireNotNull(ComponentRule.fromId(it.id)).id }.distinct()
-        if (valid.isEmpty()) return
-        val map = mutableBrowserLinks.value.rules.toMutableMap()
-        val next = map[normalized].orEmpty().toMutableSet().apply {
-            valid.forEach { if (!add(it)) remove(it) }
-        }
-        if (next.isEmpty()) map.remove(normalized) else map[normalized] = next
-        setBrowserLinks(mutableBrowserLinks.value.copy(rules = map))
-    }
-
-    @Synchronized fun setBrowserHostPriority(host: String, packages: List<String>) {
-        val normalized = requireNotNull(normalizeBrowserHost(host)) { "invalid_browser_host" }
-        require(normalized in mutableBrowserLinks.value.hosts) { "browser_host_not_configured" }
-        val map = mutableBrowserLinks.value.priorities.toMutableMap().apply {
-            if (packages.isEmpty()) remove(normalized) else put(normalized, packages.toList())
-        }
-        setBrowserLinks(mutableBrowserLinks.value.copy(priorities = map))
-    }
-
-    private fun setBrowserLinks(value: BrowserLinkConfig) {
-        val next = value.validated()
-        if (next == mutableBrowserLinks.value) return
-        mutableBrowserLinks.value = next
-        persistLocalSnapshot()
+        remoteSnapshotEpoch++
         mutableRevision.value++
     }
 
@@ -612,6 +523,18 @@ class RuleRepository(context: Context) {
         val next = mutablePriorities.value.copy(apps = mutablePriorities.value.apps.toMutableMap().apply {
             if (packages.isEmpty()) remove(kind) else put(kind, packages.toList())
         }).validated()
+        if (next == mutablePriorities.value) return
+        mutablePriorities.value = next
+        persistLocalSnapshot()
+        mutableRevision.value++
+    }
+
+    @Synchronized fun setComponentOrder(kind: IntentKind, order: List<String>) {
+        val next = mutablePriorities.value.copy(
+            componentOrder = mutablePriorities.value.componentOrder.toMutableMap().apply {
+                if (order.isEmpty()) remove(kind) else put(kind, order.toList())
+            }
+        ).validated()
         if (next == mutablePriorities.value) return
         mutablePriorities.value = next
         persistLocalSnapshot()
@@ -633,9 +556,6 @@ class RuleRepository(context: Context) {
         persistLocalSnapshot()
         mutableRevision.value++
     }
-
-    fun encodePriorities(value: PriorityConfig = mutablePriorities.value): String =
-        json.encodeToString(PriorityConfig.serializer(), value)
 
     @Synchronized fun toggle(rule: ComponentRule) {
         require(rule.isValid()) { appContext.getString(R.string.repo_invalid_component_rule) }
@@ -750,7 +670,7 @@ class RuleRepository(context: Context) {
     @Synchronized private fun decodePortableBackup(content: String): MultiSpaceBackup {
         require(content.length <= MAX_BACKUP_CHARS) { appContext.getString(R.string.repo_backup_too_large) }
         val root = json.parseToJsonElement(content).jsonObject
-        if (root["format"]?.jsonPrimitive?.content == MultiSpaceBackup.FORMAT) {
+        if (!isLegacySingleSpaceArchive(root)) {
             return json.decodeFromString(MultiSpaceBackup.serializer(), content).validated()
         }
         val old = json.decodeFromString(RuleBackup.serializer(), content)
@@ -773,7 +693,7 @@ class RuleRepository(context: Context) {
             openTypes = if (old.version >= 7) old.openTypes else OpenTypeConfig(),
             directShareTypes = if (old.version >= 13) old.directShareTypes else com.yagay.ListCleaner.domain.DirectShareTypeConfig(),
             browserLinks = if (old.version >= 10) old.browserLinks else BrowserLinkConfig(),
-            surfaceFilters = old.surfaceFilters.validated(),
+            systemUi = old.systemUi.validated(),
             visibilityCompat = VisibilityCompatConfig(
                 scopes = if (old.version >= 9) old.visibilityScopes else emptySet()
             ),
@@ -785,13 +705,18 @@ class RuleRepository(context: Context) {
     }
 
     fun inspectSpaces(content: String): SpaceBackupInspection {
-        val version = json.parseToJsonElement(content).jsonObject["version"]
-            ?.jsonPrimitive?.content?.toIntOrNull() ?: 1
+        val root = json.parseToJsonElement(content).jsonObject
+        val version = root["version"]?.jsonPrimitive?.content?.toIntOrNull() ?: 1
+        val legacySingleSpace = isLegacySingleSpaceArchive(root)
         val parsed = decodePortableBackup(content)
-        return SpaceBackupInspection(version, parsed.spaces.map {
-            SpaceBackupPreview(it.sourceUserId, it.sourceName, it.settings.rules.size,
-                it.rootDisabledComponents.size)
-        })
+        return SpaceBackupInspection(
+            version = version,
+            spaces = parsed.spaces.map {
+                SpaceBackupPreview(it.sourceUserId, it.sourceName, it.settings.rules.size,
+                    it.rootDisabledComponents.size)
+            },
+            legacySingleSpace = legacySingleSpace,
+        )
     }
 
     /** Source IDs are never assumed to be equal to target IDs on another phone. */
@@ -837,6 +762,7 @@ class RuleRepository(context: Context) {
             .putBoolean(KEY_INITIALIZED, true).commit()) { "Space backup could not be committed" }
         storedSpaces.clear()
         storedSpaces.putAll(clean)
+        remoteSnapshotEpoch++
         if (replaceAll) derivedVisibility.clear()
         else modified.forEach(derivedVisibility::remove)
         validatedLocalJson = encoded
@@ -853,7 +779,7 @@ class RuleRepository(context: Context) {
         mutableBrowserLinks.value = active.browserLinks
         mutableDiagnostic.value = active.diagnostic
         mutableHiddenFromApps.value = active.hiddenFromApps
-        mutableSurfaceFilters.value = active.surfaceFilters
+        mutableSystemUi.value = active.systemUi
         mutableVisibilityScopes.value = active.visibilityCompat.scopes
         mutableVisibilityFullPackages.value = emptyMap()
         mutableRevision.value++
@@ -872,7 +798,7 @@ class RuleRepository(context: Context) {
             openTypes = mutableOpenTypes.value,
             directShareTypes = mutableDirectShareTypes.value,
             browserLinks = mutableBrowserLinks.value,
-            surfaceFilters = mutableSurfaceFilters.value,
+            systemUi = mutableSystemUi.value,
             visibilityScopes = mutableVisibilityScopes.value
         )
     )
@@ -914,7 +840,7 @@ class RuleRepository(context: Context) {
                 openTypes = if (backup.version >= 7) backup.openTypes else OpenTypeConfig(),
                 directShareTypes = if (backup.version >= 13) backup.directShareTypes else com.yagay.ListCleaner.domain.DirectShareTypeConfig(),
                 browserLinks = if (backup.version >= 10) backup.browserLinks else BrowserLinkConfig(),
-                surfaceFilters = backup.surfaceFilters.validated(),
+                systemUi = backup.systemUi.validated(),
                 visibilityCompat = VisibilityCompatConfig(
                     scopes = if (backup.version >= 9) backup.visibilityScopes else emptySet()
                 )
@@ -954,9 +880,10 @@ class RuleRepository(context: Context) {
         mutableBrowserLinks.value = prepared.browserLinks
         mutableDiagnostic.value = prepared.diagnostic
         mutableHiddenFromApps.value = prepared.hiddenFromApps
-        mutableSurfaceFilters.value = prepared.surfaceFilters
+        mutableSystemUi.value = prepared.systemUi
         mutableVisibilityScopes.value = prepared.visibilityCompat.scopes
         mutableVisibilityFullPackages.value = emptyMap()
+        remoteSnapshotEpoch++
         mutableRevision.value++
     }
 
@@ -993,6 +920,7 @@ class RuleRepository(context: Context) {
 
     companion object {
         private const val KEY_DIRECT_SHARE_LEGACY_CLEANUP_V1 = "direct_share_legacy_rules_purged_v1"
+        private const val KEY_PROFILE_DEFAULT_V1 = "profile_hide_selected_default_v1"
         const val REMOTE_PREFS = "rules"
         const val KEY_RULES = "components"
         const val KEY_BLACKLIST = "blacklist"

@@ -91,7 +91,7 @@ object DiagnosticCollector {
                 appendCandidateLine("note=ui_snapshot_sample_matches_not_proof_of_real_file_launchability")
                 state.candidates.forEach { candidate ->
                     appendCandidateLine("${candidate.rule.id} restricted=${candidate.restricted} broad=${candidate.broadMatch} unavailable=${candidate.unavailable}" +
-                        " catalogEligible=${catalogVisible(candidate, candidate.rule in state.selected, state.uiFilter)}")
+                        " catalogEligible=${catalogVisible(candidate, candidate.rule in state.selected, UiFilter.ALL)}")
                     candidate.evidence.forEach { appendCandidateLine("  $it") }
                 }
                 zip.addText("app/scan-candidates.txt", "truncated=${candidateEvidence.truncated()}\n" +
@@ -182,7 +182,7 @@ object DiagnosticCollector {
         appendLine("runtimeObservedAtMillis=${state.runtime.observedAtMillis}"); appendLine("runtimeObservationAgeMillis=${System.currentTimeMillis() - state.runtime.observedAtMillis}")
         appendLine("configDigest=${state.runtime.digest}"); appendLine("queryHits=${state.runtime.queryHits}"); appendLine("visibilityHits=${state.runtime.visibilityHits}")
         appendLine("orderingHits=${state.runtime.orderingHits}"); appendLine("componentDiscoveryProtocol=${state.runtime.componentDiscoveryProtocol}"); appendLine("recoveryDecisionRequired=${state.runtime.needsDecision}"); appendLine("runtimeMessage=${state.runtime.message}")
-        appendLine("uiFilter=${state.uiFilter} category=${state.filter}"); appendLine("searchActive=${state.query.isNotBlank()} candidates=${state.candidates.size} visibleGroups=${state.groups.size}")
+        appendLine("category=${state.filter}"); appendLine("searchActive=${state.query.isNotBlank()} candidates=${state.candidates.size} visibleGroups=${state.groups.size}")
         state.module.runningTargets.forEach { appendLine("target=${it.processName}|${it.state}|version=${it.version}") }
         state.module.detection.hosts.forEach { appendLine("host=${it.packageName}|${it.className}|${it.processName}|${it.scenarios.sorted().joinToString()}") }
         state.module.error?.let { appendLine("moduleError=$it") }

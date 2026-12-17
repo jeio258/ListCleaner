@@ -1,31 +1,5 @@
 package com.yagay.ListCleaner.domain
 
-/**
- * The ordering inventory must mirror the EFFECTIVE cleanup policy, not just the
- * global display mode. Paused/disabled kinds do not hide any targets.
- */
-fun effectivePriorityMode(
-    kind: IntentKind,
-    globalMode: DisplayMode,
-    overrides: Map<IntentKind, DisplayMode>,
-    disabledKinds: Set<IntentKind>,
-    disabledGroups: Set<EntryGroup>,
-): DisplayMode =
-    if (kind in disabledKinds || kind.entryGroup() in disabledGroups) DisplayMode.SHOW_ALL
-    else overrides[kind] ?: globalMode
-
-/** Same category and rule mode as filtering. A partially hidden app keeps surviving entries. */
-fun priorityCandidates(
-    candidates: List<ComponentCandidate>, selected: Set<ComponentRule>, mode: DisplayMode, kind: IntentKind,
-    extraSelected: Set<ComponentRule> = emptySet()
-): List<ComponentCandidate> {
-    val effectiveSelected = selected + extraSelected
-    val hasSelection = effectiveSelected.any { it.kind == kind }
-    return candidates.filter {
-        it.rule.kind == kind && it.isCatalogCandidate && mode.includes(it.rule in effectiveSelected, hasSelection)
-    }
-}
-
 /** Swap visible neighbors while preserving hidden saved entries and their slots. */
 fun moveVisiblePriority(current: List<String>, visible: List<String>, pkg: String, offset: Int): List<String> {
     if (offset != -1 && offset != 1) return current

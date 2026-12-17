@@ -373,7 +373,6 @@ class ShortcutSurfaceModule : XposedModule() {
         const val SHORTCUT_HOOK_ID = "lc-shortcut-items"
         const val DIRECT_HOOK_ID = "lc-direct-observer"
         const val DISCOVERY_HOOK_ID = "lc-observed-discovery"
-        const val SHORTCUT_LOCAL_SERVICE = "com.android.server.pm.ShortcutService\$LocalService"
         const val INTENT_RESOLVER_PACKAGE = "com.android.intentresolver"
         const val FRAMEWORK_PACKAGE = "android"
         const val OPLUS_RESOLVER_PACKAGE = "com.oplus.resolver"

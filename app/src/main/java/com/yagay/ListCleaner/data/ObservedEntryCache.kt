@@ -81,14 +81,6 @@ internal class ObservedEntryCache(context: Context) {
         return reconciled
     }
 
-    @Synchronized
-    fun prune(validKeys: Set<String>) {
-        if (validKeys.isEmpty()) return
-        val current = snapshot()
-        val retained = current.filter { it.key in validKeys }
-        if (retained.size != current.size) persist(retained)
-    }
-
     private fun persist(entries: Collection<ObservedEntryRecord>) {
         val encoded = ObservedEntryCacheCodec.encode(entries)
         if (encoded.length <= ObservedEntryCacheCodec.MAX_ENCODED_CHARS &&

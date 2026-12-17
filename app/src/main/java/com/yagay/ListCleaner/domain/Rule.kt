@@ -117,6 +117,7 @@ data class RuleBackup(
     /** User choice only; derived full-package targets are rebuilt from current catalog/rules. */
     val visibilityScopes: Set<VisibilityScope> = emptySet(),
     val browserLinks: BrowserLinkConfig = BrowserLinkConfig(),
-    val surfaceFilters: SurfaceFilterConfig = SurfaceFilterConfig(),
+    @kotlinx.serialization.SerialName("surfaceFilters")
+    val systemUi: SystemUiConfig = SystemUiConfig(),
     val modeOverrides: Map<IntentKind, DisplayMode> = emptyMap(),
 )

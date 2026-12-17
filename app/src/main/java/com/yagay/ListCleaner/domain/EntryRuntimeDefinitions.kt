@@ -41,10 +41,6 @@ data class EntryRuntimeDefinition(
             "emptyBehavior contains undeclared runtime path for $kind"
         }
     }
-
-    /** Source compatibility only. Runtime audit must use device evidence, not this alias. */
-    @Deprecated("Use expectedPaths plus runtime installation evidence")
-    val coveredPaths: Set<EntryRuntimePath> get() = expectedPaths
 }
 
 /** Final Android runtime paths expected for every selectable entry kind. */

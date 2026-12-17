@@ -1,5 +1,6 @@
 package com.yagay.ListCleaner.domain
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** One remote preference value prevents mixed old/new fields during backup restore. */
@@ -20,8 +21,15 @@ data class ModuleConfig(
     /** Empty by default. Only explicitly selected categories contribute fully-selected package targets. */
     val visibilityCompat: VisibilityCompatConfig = VisibilityCompatConfig(),
     val browserLinks: BrowserLinkConfig = BrowserLinkConfig(),
-    /** Per-profile presentation-only AOSP surface filtering; never disables packages. */
-    val surfaceFilters: SurfaceFilterConfig = SurfaceFilterConfig(),
+    /**
+     * Per-profile SystemUI notification and Quick Settings tile rules.
+     *
+     * The persisted key stays [SERIAL_NAME_SYSTEM_UI]: existing backups carry the same JSON
+     * field. Its retired surface-only members are ignored by the reader, while notification
+     * channel and tile rules keep restoring.
+     */
+    @SerialName("surfaceFilters")
+    val systemUi: SystemUiConfig = SystemUiConfig(),
     /**
      * Runtime-only component protection snapshot. It is carried in the atomic config so the
      * system_server guard/discovery hooks do not depend on RemotePreferences cache freshness.
@@ -41,14 +49,11 @@ data class ModuleConfig(
      */
     fun withModeDisables(
         entryKinds: Set<IntentKind>?,
-        surfaces: Set<SurfaceKind>?,
     ): ModuleConfig {
         if (entryKinds != null) require(entryKinds.all { it.isSelectableEntryKind() })
         val result = copy(
             disabledEntryKinds = entryKinds?.toSet() ?: disabledEntryKinds,
             disabledEntryGroups = if (entryKinds != null) emptySet() else disabledEntryGroups,
-            surfaceFilters = if (surfaces == null) surfaceFilters
-                else surfaceFilters.copy(disabledCleanupSurfaces = surfaces.toSet()),
         )
         return result.validated()
     }
@@ -162,7 +167,7 @@ data class ModuleConfig(
         val cleanDirectShareTypes = directShareTypes.validated()
         val cleanOpenTypes = openTypes.validated()
         val cleanBrowserLinks = browserLinks.validated()
-        val cleanSurfaceFilters = surfaceFilters.validated()
+        val cleanSystemUi = systemUi.validated()
         val cleanVisibilityCompat = visibilityCompat.validated()
         return if (
             cleanRules == rules &&
@@ -170,7 +175,7 @@ data class ModuleConfig(
             cleanOpenTypes == openTypes &&
             cleanDirectShareTypes == directShareTypes &&
             cleanBrowserLinks == browserLinks &&
-            cleanSurfaceFilters == surfaceFilters &&
+            cleanSystemUi == systemUi &&
             cleanVisibilityCompat == visibilityCompat &&
             validatedSpaces == userSpaces
         ) this else copy(
@@ -179,7 +184,7 @@ data class ModuleConfig(
             openTypes = cleanOpenTypes,
             directShareTypes = cleanDirectShareTypes,
             browserLinks = cleanBrowserLinks,
-            surfaceFilters = cleanSurfaceFilters,
+            systemUi = cleanSystemUi,
             visibilityCompat = cleanVisibilityCompat,
             userSpaces = validatedSpaces
         )

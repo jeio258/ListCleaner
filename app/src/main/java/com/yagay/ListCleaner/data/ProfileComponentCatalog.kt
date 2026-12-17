@@ -2,23 +2,84 @@ package com.yagay.ListCleaner.data
 
 import android.content.ComponentName
 import android.content.Context
-import android.content.pm.ActivityInfo
-import android.content.pm.ApplicationInfo
 import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
 import android.content.pm.LauncherApps
 import android.appwidget.AppWidgetManager
 import android.os.UserHandle
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
 import com.yagay.ListCleaner.R
-import com.yagay.ListCleaner.domain.AndroidUid
+import com.yagay.ListCleaner.domain.AppType
 import com.yagay.ListCleaner.domain.ComponentStatePolicy
 import com.yagay.ListCleaner.domain.ControlsProviderEligibility
 import com.yagay.ListCleaner.domain.PackageIdentity
 import com.yagay.ListCleaner.domain.listCleanerAppType
 import kotlinx.coroutines.delay
+
+/** Per-package component overrides for one Android user, read from `dumpsys package`. */
+internal data class UserPackageState(
+    val appState: Int,
+    val enabled: Set<String>,
+    val disabled: Set<String>,
+)
+
+/**
+ * Pure parsing of bounded `dumpsys package` text so batched reads stay verifiable in unit tests.
+ * A missing segment means "unknown", never "no override".
+ */
+internal object ProfilePackageStateParser {
+    private val userLine = Regex("(?m)^\\s*User\\s+([0-9]+):")
+    private val installed = Regex("\\binstalled=true\\b")
+    private val appStateValue = Regex("\\benabled=([0-4])\\b")
+    private val componentValue = Regex("[A-Za-z0-9_.$/]+")
+    private const val ENABLED_HEADER = "enabledComponents:"
+    private const val DISABLED_HEADER = "disabledComponents:"
+
+    fun markers(index: Int): Pair<String, String> =
+        "__LC_STATE_START_${index}__" to "__LC_STATE_END_${index}__"
+
+    /** The wanted user's state block, or null when it is absent or unreadable. */
+    fun parse(output: String, userId: Int): UserPackageState? {
+        val headers = userLine.findAll(output).toList()
+        val headerIndex = headers.indexOfFirst { it.groupValues[1] == userId.toString() }
+        if (headerIndex < 0) return null
+        val begin = headers[headerIndex].range.last + 1
+        val end = headers.getOrNull(headerIndex + 1)?.range?.first ?: output.length
+        val section = output.substring(begin, end)
+        if (!installed.containsMatchIn(section)) return null
+        val appState = appStateValue.find(section)?.groupValues?.get(1)?.toIntOrNull()
+            ?: return null
+        val enabled = linkedSetOf<String>()
+        val disabled = linkedSetOf<String>()
+        var destination: MutableSet<String>? = null
+        section.lineSequence().forEach { line ->
+            val value = line.trim()
+            destination = when (value) {
+                ENABLED_HEADER -> enabled
+                DISABLED_HEADER -> disabled
+                else -> if (line.startsWith("      ") || line.startsWith("\t")) destination else null
+            }
+            if (value != ENABLED_HEADER && value != DISABLED_HEADER &&
+                componentValue.matches(value)) {
+                destination?.add(value)
+            }
+        }
+        return UserPackageState(appState, enabled, disabled)
+    }
+
+    /**
+     * Split a batched script output into per-package sections.
+     * An entry is null when its markers are missing, which requires a single-package retry.
+     */
+    fun splitBatch(output: String, count: Int): List<String?> = (0 until count).map { index ->
+        val (start, end) = markers(index)
+        if (start !in output || end !in output) null
+        else output.substringAfter(start).substringBefore(end)
+    }
+}
 
 /**
  * Cross-user component discovery does not use the manager app's own PackageManager context.
@@ -27,12 +88,6 @@ import kotlinx.coroutines.delay
  */
 class ProfileComponentCatalog(private val context: Context) {
     private val pm = context.packageManager
-    private data class UserPackageState(
-        val appState: Int,
-        val enabled: Set<String>,
-        val disabled: Set<String>,
-    )
-    private val userLine = Regex("(?m)^\\s*User\\s+([0-9]+):")
     private val componentLine = Regex("^([A-Za-z_][A-Za-z0-9_.]*)/([A-Za-z_.$][A-Za-z0-9_.$]*)$")
 
     private fun shell(script: String): String? = runCatching {
@@ -98,35 +153,58 @@ class ProfileComponentCatalog(private val context: Context) {
         // Whitelisted package names contain no shell metacharacters.
         // Return only this user's state block; full dumpsys output often exceeds the bounded
         // 16 KiB command reader and would otherwise silently omit late user profiles.
-        val command = "dumpsys package $packageName | awk -v wanted='$userId' " +
+        val output = shell(stateCommand(userId, packageName)) ?: return null
+        return ProfilePackageStateParser.parse(output, userId)
+    }
+
+    /** Bounded `dumpsys package` filter; the awk script stops after the wanted user block. */
+    private fun stateCommand(userId: Int, packageName: String): String =
+        "dumpsys package ${quote(packageName)} | awk -v wanted='$userId' " +
             "'/^[[:space:]]*User [0-9]+:/ { " +
-            "if (active) exit; active = ($2 == wanted \":\"); } active { print; }'"
-        val output = shell(command) ?: return null
-        val headers = userLine.findAll(output).toList()
-        val headerIndex = headers.indexOfFirst { it.groupValues[1] == userId.toString() }
-        if (headerIndex < 0) return null
-        val begin = headers[headerIndex].range.last + 1
-        val end = headers.getOrNull(headerIndex + 1)?.range?.first ?: output.length
-        val section = output.substring(begin, end)
-        if (!Regex("\\binstalled=true\\b").containsMatchIn(section)) return null
-        val appState = Regex("\\benabled=([0-4])\\b").find(section)?.groupValues?.get(1)?.toIntOrNull()
-            ?: return null
-        val enabled = linkedSetOf<String>()
-        val disabled = linkedSetOf<String>()
-        var destination: MutableSet<String>? = null
-        section.lineSequence().forEach { line ->
-            val value = line.trim()
-            destination = when (value) {
-                "enabledComponents:" -> enabled
-                "disabledComponents:" -> disabled
-                else -> if (line.startsWith("      ") || line.startsWith("\t")) destination else null
+            "if (active) exit; active = (\$2 == wanted \":\"); } active { print; }'"
+
+    /**
+     * Read many packages with one bounded root invocation per batch instead of one per package.
+     * Marker-delimited sections keep the output small; if a batch is truncated, times out or loses
+     * a marker, only that batch falls back to single-package reads so a failure is never mistaken
+     * for "no override".
+     */
+    private fun readPackageStates(
+        userId: Int,
+        packageNames: List<String>
+    ): Map<String, UserPackageState?> {
+        val states = mutableMapOf<String, UserPackageState?>()
+        packageNames.filter(PackageIdentity::valid).distinct()
+            .chunked(STATE_BATCH_SIZE).forEach { batch ->
+                val script = buildString {
+                    batch.forEachIndexed { index, name ->
+                        val (start, end) = ProfilePackageStateParser.markers(index)
+                        append("printf '\\n$start\\n'; ")
+                        append(stateCommand(userId, name))
+                        append("; printf '\\n$end\\n'; ")
+                    }
+                }
+                val sections = shell(script)?.let {
+                    ProfilePackageStateParser.splitBatch(it, batch.size)
+                }
+                batch.forEachIndexed { index, name ->
+                    val section = sections?.getOrNull(index)?.takeIf { it.isNotBlank() }
+                    states[name] = if (section != null) {
+                        ProfilePackageStateParser.parse(section, userId)
+                    } else {
+                        // Missing markers or an empty body mean the batch lost this package's
+                        // output; only a single-package read can tell "no override" from failure.
+                        readPackageState(userId, name)
+                    }
+                }
             }
-            if (value !in setOf("enabledComponents:", "disabledComponents:") &&
-                value.matches(Regex("[A-Za-z0-9_.$/]+"))) {
-                destination?.add(value)
-            }
-        }
-        return UserPackageState(appState, enabled, disabled)
+        return states
+    }
+
+    /** Only validated package identities reach the shell; single quotes are escaped. */
+    private fun quote(value: String): String {
+        require(PackageIdentity.valid(value))
+        return "'" + value.replace("'", "'\\''") + "'"
     }
 
     private fun appEnabled(state: UserPackageState?, info: ComponentInfo?): Boolean? =
@@ -156,17 +234,35 @@ class ProfileComponentCatalog(private val context: Context) {
         val installed = installedPackages(userId)
             ?: return RootComponentScan(warning = context.getString(R.string.root_scan_failed))
         val metadata = ProfilePackageQuery(context, userId)
-        val packageStates = mutableMapOf<String, UserPackageState?>()
         val errors = mutableListOf<String>()
-        val items = CleanupKind.entries.flatMap { kind ->
+        val resolvedByKind = CleanupKind.entries.map { kind ->
             val resolved = query(userId, kind)
-            if (resolved == null) {
-                errors += kind.name
-                emptyList()
-            } else resolved.asSequence().filter { it.packageName in installed }.map { component ->
-                val state = packageStates.getOrPut(component.packageName) {
-                    readPackageState(userId, component.packageName)
-                }
+            if (resolved == null) errors += kind.name
+            kind to resolved.orEmpty()
+        }
+        // One bounded root invocation per batch of candidate packages instead of one per package.
+        val packageStates = readPackageStates(
+            userId,
+            resolvedByKind.asSequence().flatMap { (_, components) -> components.asSequence() }
+                .map { it.packageName }.filter { it in installed }.toList(),
+        )
+        // Labels, icons and app types are per package; resolve each package once per scan.
+        val presentations = mutableMapOf<String, ProfilePackagePresentation>()
+        fun presentation(packageName: String, info: ComponentInfo?): ProfilePackagePresentation {
+            if (info == null) return ProfilePackagePresentation(packageName, null, AppType.USER)
+            return presentations.getOrPut(packageName) {
+                val application = info.applicationInfo
+                ProfilePackagePresentation(
+                    owner = runCatching { application?.loadLabel(pm)?.toString() ?: packageName }
+                        .getOrDefault(packageName),
+                    icon = runCatching { application?.loadIcon(pm)?.toBitmap(96, 96) }.getOrNull(),
+                    appType = application?.listCleanerAppType() ?: AppType.USER,
+                )
+            }
+        }
+        val items = resolvedByKind.flatMap { (kind, components) ->
+            components.asSequence().filter { it.packageName in installed }.map { component ->
+                val state = packageStates[component.packageName]
                 val info = manifestInfo(kind, component, metadata)
                 val override = state?.let { stateFor(component, it) }
                 val enabled = if (info == null) null else override?.let { ComponentStatePolicy.enabled(it, info.enabled) }
@@ -189,13 +285,14 @@ class ProfileComponentCatalog(private val context: Context) {
                         context.getString(R.string.root_state_read_failed)
                     else -> null
                 }
+                val app = presentation(component.packageName, info)
                 RootComponent(
                     kind = kind, component = component, user = userId,
-                    label = runCatching { info?.loadLabel(pm)?.toString() ?: component.shortClassName }.getOrDefault(component.shortClassName),
-                    owner = runCatching { info?.applicationInfo?.loadLabel(pm)?.toString() ?: component.packageName }
-                        .getOrDefault(component.packageName),
-                    icon = runCatching { info?.applicationInfo?.loadIcon(pm)?.toBitmap(96, 96) }.getOrNull(),
-                    appType = info?.applicationInfo?.listCleanerAppType() ?: com.yagay.ListCleaner.domain.AppType.USER,
+                    label = runCatching { info?.loadLabel(pm)?.toString() ?: component.shortClassName }
+                        .getOrDefault(component.shortClassName),
+                    owner = app.owner,
+                    icon = app.icon,
+                    appType = app.appType,
                     overrideState = override, enabled = enabled,
                     applicationEnabled = appEnabled(state, info), blocked = blocked,
                     discoverySources = setOf(ComponentDiscoverySource.PACKAGE_MANAGER)
@@ -245,6 +342,22 @@ class ProfileComponentCatalog(private val context: Context) {
                 observed?.toString() ?: context.getString(R.string.common_unknown))
         }
         return context.getString(if (enable) R.string.root_verified_enabled else R.string.root_verified_disabled)
+    }
+
+    /** Per-package presentation shared by every component of the same application. */
+    private data class ProfilePackagePresentation(
+        val owner: String,
+        val icon: Bitmap?,
+        val appType: AppType,
+    )
+
+    private companion object {
+        /**
+         * Same batch bound as [ProfilePackageQuery]'s batched probes: enough to collapse the
+         * per-package Root round trips while keeping one invocation inside the 25 s / 1 MiB
+         * bounded read budget on slow devices.
+         */
+        const val STATE_BATCH_SIZE = 12
     }
 }
 

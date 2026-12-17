@@ -1,7 +1,6 @@
 package com.yagay.ListCleaner.ui
 
 import android.content.ComponentName
-import android.content.Intent
 
 /**
  * AOSP Settings routes one installed AccessibilityService through its
@@ -25,12 +24,6 @@ internal object AccessibilityServiceDetailRoute {
 
     internal fun component(packageName: String?, serviceName: String?): ComponentName? =
         flattenedService(packageName, serviceName)?.let(ComponentName::unflattenFromString)
-
-    internal fun detailIntent(component: ComponentName): Intent =
-        Intent(ACTION).setPackage(SETTINGS_PACKAGE)
-            .addCategory(Intent.CATEGORY_DEFAULT)
-            .putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** Validated, quoted-free shell argument: arbitrary user text cannot become a command. */
     internal fun rootLaunchCommand(userId: Int, component: ComponentName): String =

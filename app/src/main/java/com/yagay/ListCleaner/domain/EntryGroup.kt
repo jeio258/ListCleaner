@@ -58,28 +58,6 @@ fun IntentKind.entryGroup(): EntryGroup = when (this) {
     IntentKind.DREAM -> EntryGroup.PERSONALIZATION
 }
 
-/**
- * Preserve the safety note previously shown for all "Advanced" entry kinds.
- * A category is only a UI grouping: moving a kind must not silently drop its warning.
- */
-fun IntentKind.requiresSystemEntrySafetyNote(): Boolean = when (this) {
-    IntentKind.HOME,
-    IntentKind.DOCUMENT_PROVIDER,
-    IntentKind.DOCUMENT_ROOT,
-    IntentKind.PHOTO_SOURCE,
-    IntentKind.INPUT_METHOD,
-    IntentKind.AUTOFILL,
-    IntentKind.NOTIFICATION_LISTENER,
-    IntentKind.ACCESSIBILITY,
-    IntentKind.VPN,
-    IntentKind.PRINT,
-    IntentKind.WALLPAPER,
-    IntentKind.DREAM,
-    IntentKind.NFC_HCE,
-    IntentKind.CALL_SCREENING -> true
-    else -> false
-}
-
 /** Retired kinds remain deserializable but have no active cleanup UI or Hook. */
 fun IntentKind.isSelectableEntryKind(): Boolean =
     this != IntentKind.LAUNCHER_SHORTCUT && this != IntentKind.CREDENTIAL_PROVIDER

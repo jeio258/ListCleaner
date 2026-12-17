@@ -86,34 +86,6 @@ internal fun systemPreviewRoute(kind: CleanupKind): SystemPreviewRoute = when (k
         SystemPreviewRoute.UNAVAILABLE
 }
 
-/** UI wording: a system settings page is NOT evidence of filtered candidates. */
-internal fun previewRouteNote(kind: IntentKind): Int = when (kind) {
-    IntentKind.CREDENTIAL_PROVIDER -> R.string.system_preview_unavailable
-    IntentKind.AUTOFILL -> R.string.preview_autofill_navigation
-    IntentKind.ASSISTANT -> R.string.preview_assistant_role_picker
-    IntentKind.HOME, IntentKind.BROWSER,
-    IntentKind.CALL_SCREENING -> R.string.preview_default_apps_settings
-    IntentKind.INPUT_METHOD -> R.string.preview_ime_native_picker
-    IntentKind.PROCESS_TEXT -> R.string.preview_process_text_selection
-    IntentKind.SHORTCUT_ITEM, IntentKind.LAUNCHER_SHORTCUT ->
-        R.string.preview_shortcut_observation
-    IntentKind.DOCUMENT_PROVIDER, IntentKind.DOCUMENT_ROOT,
-    IntentKind.PHOTO_SOURCE -> R.string.preview_provider_picker_not_inventory
-    IntentKind.ACCESSIBILITY, IntentKind.PRINT,
-    IntentKind.VPN, IntentKind.NFC_HCE, IntentKind.NOTIFICATION_LISTENER,
-    IntentKind.DREAM -> R.string.preview_settings_not_filtered
-    else -> R.string.preview_scenario_not_final_ui
-}
-
-internal fun previewRouteNote(kind: CleanupKind): Int = when (kind) {
-    CleanupKind.TILE -> R.string.preview_tile_no_public_editor
-    CleanupKind.CONTROLS -> R.string.surface_controls_probe_notice
-    CleanupKind.AUTHENTICATOR -> R.string.root_kind_authenticator_help
-    CleanupKind.WIDGET -> R.string.preview_widget_temporary_host
-    CleanupKind.LAUNCHER, CleanupKind.SHORTCUT ->
-        R.string.preview_launcher_chooser_not_real_host
-}
-
 /**
  * This starts a real Android chooser, picker, or settings Activity. It never evaluates the
  * user's rule set as if it were a system result, sends data, writes to a returned URI,
@@ -565,13 +537,6 @@ internal object SystemEffectPreview {
             AospProviderSettingsRoute.fallbackActions(kind).map {
                 Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }, firstIndex = 1)
-    }
-    /** Explicit opt-in fallback; never open the wrong page automatically. */
-    fun launchAssistantSettings(context: Context, userId: Int) {
-        if (!checkUser(context, userId)) return
-        launchSettingsTargets(context, IntentKind.ASSISTANT,
-            settingsIntents(context, IntentKind.ASSISTANT).drop(1),
-            firstIndex = 1)
     }
 
     private fun launchSettingsTargets(

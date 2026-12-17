@@ -13,13 +13,18 @@ internal object RootLogRecorder {
     private fun pidFile(context: Context) = File(folder(context), "recorder.pid")
     private fun quote(value: String) = "'" + value.replace("'", "'\\''") + "'"
 
-    private fun root(command: String): Boolean {
+    /** Bounded Root shell call; every caller is already on a background dispatcher. */
+    private fun root(command: String): Boolean = runCatching {
         val process = ProcessBuilder("su", "-c", command)
             .redirectErrorStream(true).start()
         val completed = process.waitFor(8, TimeUnit.SECONDS)
         if (!completed) process.destroyForcibly()
-        return completed && process.exitValue() == 0
-    }
+        completed && process.exitValue() == 0
+    }.getOrDefault(false)
+
+    private fun recordedPid(context: Context): Int? =
+        runCatching { pidFile(context).takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() }
+            .getOrNull()?.takeIf { it > 0 }
 
     suspend fun start(context: Context): Boolean = withContext(Dispatchers.IO) {
         val dir = folder(context)
@@ -32,18 +37,17 @@ internal object RootLogRecorder {
     }
 
     suspend fun stop(context: Context): Boolean = withContext(Dispatchers.IO) {
-        val pid = pidFile(context)
-        if (!pid.exists()) return@withContext true
-        val value = pid.readText().trim().toIntOrNull()
-        if (value == null || value <= 0) return@withContext false
-        val ok = root("kill $value 2>/dev/null; chmod 644 ${quote(File(folder(context), "all-users.log").absolutePath)}* 2>/dev/null; rm -f ${quote(pid.absolutePath)}")
-        ok
+        val pid = recordedPid(context) ?: return@withContext !pidFile(context).exists()
+        root("kill $pid 2>/dev/null; chmod 644 ${quote(File(folder(context), "all-users.log").absolutePath)}* 2>/dev/null; rm -f ${quote(pidFile(context).absolutePath)}")
     }
 
-    fun isRecording(context: Context): Boolean {
-        val pid = pidFile(context).takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull()
-            ?: return false
-        return pid > 0 && runCatching { root("kill -0 $pid 2>/dev/null") }.getOrDefault(false)
+    /**
+     * A `kill -0` probe costs one Root round trip (up to 8 s), so it must never run on
+     * the caller's thread; Compose state loads it from a background dispatcher.
+     */
+    suspend fun isRecording(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val pid = recordedPid(context) ?: return@withContext false
+        root("kill -0 $pid 2>/dev/null")
     }
 
     fun recordings(context: Context): List<File> =

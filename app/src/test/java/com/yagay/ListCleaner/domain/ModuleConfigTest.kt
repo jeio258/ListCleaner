@@ -75,10 +75,10 @@ class ModuleConfigTest {
                 IntentKind.SHARE to mapOf("preset:IMAGE" to setOf(share.id))
             ))
         ).validated()
-        val candidate = ComponentCandidate(share, "Receiver", "Receive",
-            evidence = listOf("SEND mime=image/jpeg", "SEND mime=application/pdf"))
-        assertTrue(priorityCandidates(listOf(candidate), migrated.rules,
-            migrated.mode, IntentKind.SHARE).isEmpty())
+        // The legacy MIME-scoped selection migrates into one ordinary rule per component,
+        // so the receiver stays hidden for every MIME the SHARE action resolves.
+        assertTrue(share in migrated.rules)
+        assertEquals(DisplayMode.HIDE_SELECTED, migrated.mode)
     }
 
 
@@ -113,35 +113,29 @@ class ModuleConfigTest {
 
     @Test fun modesTransactionPreservesRulesPrioritiesAndOtherUserSpaces() {
         val rule = ComponentRule(IntentKind.OPEN, "com.example.keep", "com.example.keep.Main")
-        val surface = SurfaceFilterConfig()
-            .withSelected(SurfaceKind.SETTINGS_APPS, setOf("com.example.keep"))
+        val systemUi = SystemUiConfig()
+            .withNotificationApps(setOf("com.example.keep"))
+            .withNotificationFilterEnabled(false)
         val work = UserSpaceRules(disabledEntryKinds = setOf(IntentKind.SHARE))
         val starting = ModuleConfig(
             rules = setOf(rule),
             mode = DisplayMode.HIDE_SELECTED,
             priorities = PriorityConfig(),
             diagnostic = false,
-            surfaceFilters = surface,
+            systemUi = systemUi,
             userSpaces = mapOf(10 to work),
             disabledEntryGroups = setOf(EntryGroup.SHARE),
         ).validated()
-        val changed = starting.withModeDisables(
-            setOf(IntentKind.OPEN),
-            setOf(SurfaceKind.SETTINGS_APPS),
-        )
+        val changed = starting.withModeDisables(setOf(IntentKind.OPEN))
         assertEquals(setOf(IntentKind.OPEN), changed.disabledEntryKinds)
         assertTrue(changed.disabledEntryGroups.isEmpty())
-        assertEquals(setOf(SurfaceKind.SETTINGS_APPS), changed.surfaceFilters.disabledCleanupSurfaces)
         assertEquals(starting.rules, changed.rules)
         assertEquals(starting.priorities, changed.priorities)
         assertEquals(starting.userSpaces, changed.userSpaces)
-        assertEquals(setOf("com.example.keep"), changed.surfaceFilters.selected(SurfaceKind.SETTINGS_APPS))
-        val clearedSurface = changed.withModeDisables(null, emptySet())
-        assertEquals(changed.disabledEntryKinds, clearedSurface.disabledEntryKinds)
-        assertTrue(clearedSurface.surfaceFilters.disabledCleanupSurfaces.isEmpty())
-        assertThrows(IllegalArgumentException::class.java) {
-            starting.withModeDisables(null, setOf(SurfaceKind.RECENTS))
-        }
+        assertEquals(systemUi, changed.systemUi)
+        val cleared = changed.withModeDisables(null)
+        assertEquals(changed.disabledEntryKinds, cleared.disabledEntryKinds)
+        assertEquals(systemUi, cleared.systemUi)
     }
 
     @Test fun hiddenFromAppsRoundTrip() {

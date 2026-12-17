@@ -3,6 +3,8 @@ package com.yagay.ListCleaner.data
 import android.util.Log
 import com.yagay.ListCleaner.domain.normalizeBrowserHost
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
@@ -24,72 +26,62 @@ class BrowserLinkDiscovery {
     @Volatile private var cacheValid = false
     @Volatile private var lastSuccessfulScanMillis: Long = 0L
     @Volatile private var lastAttemptMillis: Long = 0L
-
-    suspend fun discover(force: Boolean = false): Set<String> = discoverDetailed(force).hosts
+    /** Serializes root/dumpsys work so concurrent callers cannot duplicate the shell scans. */
+    private val scanMutex = Mutex()
 
     /** Last successful enrichment snapshot. Reading this never starts root/dumpsys work. */
     fun snapshot(): BrowserLinkDiscoveryResult = cached
 
     suspend fun discoverDetailed(force: Boolean = false): BrowserLinkDiscoveryResult =
-        withContext(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
-            if (!force && cacheValid && now - lastSuccessfulScanMillis < CACHE_MILLIS) {
-                return@withContext cached
+        scanMutex.withLock {
+            withContext(Dispatchers.IO) {
+                scanLocked(force)
             }
-            if (!force && now - lastAttemptMillis < FAILURE_BACKOFF_MILLIS) {
-                return@withContext cached
-            }
-            lastAttemptMillis = now
+        }
 
-            val appLinksOutput = runCatching { runReadOnlyCommand("pm get-app-links --user cur") }
+    private fun scanLocked(force: Boolean): BrowserLinkDiscoveryResult {
+        val now = System.currentTimeMillis()
+        // A fresh snapshot and the failure backoff both return the previous successful result;
+        // an unreachable root shell must never erase discovered hosts.
+        if (!force && cacheValid && now - lastSuccessfulScanMillis < CACHE_MILLIS) return cached
+        if (!force && now - lastAttemptMillis < FAILURE_BACKOFF_MILLIS) return cached
+        lastAttemptMillis = now
+
+        val appLinksOutput = runCatching { runReadOnlyCommand("pm get-app-links --user cur") }
+            .onFailure {
+                Log.i(TAG, "Automatic App Link discovery unavailable: ${it.javaClass.simpleName}")
+            }
+            .getOrNull()
+            ?: return cached
+
+        val declarations = parseAppLinkDeclarations(appLinksOutput)
+        val resolverOutput = if (declarations.packages.isEmpty()) null else
+            runCatching { runResolverDump(declarations.packages) }
                 .onFailure {
-                    Log.i(TAG, "Automatic App Link discovery unavailable: ${it.javaClass.simpleName}")
+                    Log.i(TAG, "Resolver-table discovery unavailable: ${it.javaClass.simpleName}")
                 }
                 .getOrNull()
-                ?: return@withContext cached
 
-            val declarations = parseAppLinkDeclarations(appLinksOutput)
-            var result = BrowserLinkDiscoveryResult(
-                hosts = declarations.hosts,
-                packagesByHost = declarations.packagesByHost
-            )
-
-            val packages = declarations.packages
-            if (packages.isNotEmpty()) {
-                val resolverOutput = runCatching { runResolverDump(packages) }
-                    .onFailure {
-                        Log.i(TAG, "Resolver-table discovery unavailable: ${it.javaClass.simpleName}")
-                    }
-                    .getOrNull()
-                if (!resolverOutput.isNullOrBlank()) {
-                    val handlers = parseDeclaredWebHandlers(resolverOutput)
-                    if (handlers.isNotEmpty()) {
-                        val handlersByHost = handlers
-                            .groupBy { it.host }
-                            .mapValues { (_, values) ->
-                                values.mapTo(linkedSetOf()) {
-                                    DeclaredDeepLinkHandler(it.packageName, it.className)
-                                }
-                            }
-                        val resolverPackages = handlers
-                            .groupBy { it.host }
-                            .mapValues { (_, values) ->
-                                values.mapTo(linkedSetOf()) { it.packageName }
-                            }
-                        result = BrowserLinkDiscoveryResult(
-                            hosts = (result.hosts + handlersByHost.keys).toSortedSet(),
-                            packagesByHost = mergeHostPackages(result.packagesByHost, resolverPackages),
-                            declaredHandlersByHost = handlersByHost
-                        )
-                    }
-                }
+        // Resolver output adds path-restricted filters that URL probing cannot see.
+        val handlers = resolverOutput?.takeIf { it.isNotBlank() }
+            ?.let(::parseDeclaredWebHandlers).orEmpty()
+        val handlersByHost = handlers.groupBy { it.host }
+            .mapValues { (_, values) ->
+                values.mapTo(linkedSetOf()) { DeclaredDeepLinkHandler(it.packageName, it.className) }
             }
+        val resolverHostPackages = handlers.groupBy { it.host }
+            .mapValues { (_, values) -> values.mapTo(linkedSetOf()) { it.packageName } }
 
-            cached = result
-            cacheValid = true
-            lastSuccessfulScanMillis = System.currentTimeMillis()
-            cached
-        }
+        val result = BrowserLinkDiscoveryResult(
+            hosts = (declarations.hosts + handlersByHost.keys).toSortedSet(),
+            packagesByHost = mergeHostPackages(declarations.packagesByHost, resolverHostPackages),
+            declaredHandlersByHost = handlersByHost,
+        )
+        cached = result
+        cacheValid = true
+        lastSuccessfulScanMillis = System.currentTimeMillis()
+        return cached
+    }
 
     private fun runResolverDump(packages: Set<String>): String {
         val safePackages = packages
@@ -190,9 +182,6 @@ internal data class DeclaredWebHandler(
     val packageName: String,
     val className: String
 )
-
-internal fun parseAppLinkHosts(output: String, maxHosts: Int = 192): Set<String> =
-    parseAppLinkDeclarations(output, maxHosts).hosts
 
 internal fun parseAppLinkDeclarations(
     output: String,

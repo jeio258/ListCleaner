@@ -40,6 +40,13 @@ private data class DiscoveredComponent(
     val sources: Set<ComponentDiscoverySource>
 )
 
+/** Per-package presentation resolved once per scan; icons are the dominant cost. */
+private data class PackagePresentation(
+    val owner: String,
+    val icon: Bitmap?,
+    val appType: AppType,
+)
+
 data class RootComponent(
     val kind: CleanupKind, val component: ComponentName, val user: Int,
     val label: String, val owner: String, val icon: Bitmap?,
@@ -252,10 +259,11 @@ class RootComponentCatalog(
         lastShortcutDiscovery = shortcutDiscovery.scanPublished()
         val errors = mutableListOf<String>()
         val appEnabledCache = mutableMapOf<String, Boolean?>()
+        val presentations = mutableMapOf<String, PackagePresentation>()
         val items = CleanupKind.entries.flatMap { kind ->
             try {
                 query(kind).map { discovered ->
-                    read(kind, discovered, appEnabledCache)
+                    read(kind, discovered, presentations, appEnabledCache)
                 }
             } catch (failure: Exception) {
                 Log.e(TAG, "${kind.name} component scan failed", failure)
@@ -284,6 +292,7 @@ class RootComponentCatalog(
                 query(kind).associateBy { componentKey(it.info) }
             }
         val appEnabledCache = mutableMapOf<String, Boolean?>()
+        val presentations = mutableMapOf<String, PackagePresentation>()
 
         val refreshed = previous.items.map { item ->
             if (item.id !in targetIds) {
@@ -291,16 +300,33 @@ class RootComponentCatalog(
             } else {
                 discoveredByKind[item.kind]
                     ?.get(item.component)
-                    ?.let { read(item.kind, it, appEnabledCache) }
+                    ?.let { read(item.kind, it, presentations, appEnabledCache) }
                     ?: item
             }
         }
         return previous.copy(items = refreshed, observedAt = System.currentTimeMillis())
     }
 
+    /** Owner label, icon and app type are package-level; resolve them once per scan. */
+    private fun presentation(
+        info: ComponentInfo,
+        presentations: MutableMap<String, PackagePresentation>
+    ): PackagePresentation = presentations.getOrPut(info.packageName) {
+        PackagePresentation(
+            owner = ownerLabels.get(info.packageName) ?: runCatching {
+                info.applicationInfo.loadLabel(pm).toString()
+            }.getOrDefault(info.packageName).also { ownerLabels.put(info.packageName, it) },
+            icon = icons.get(info.packageName) ?: runCatching {
+                info.applicationInfo.loadIcon(pm).toBitmap(96, 96)
+            }.getOrNull()?.also { icons.put(info.packageName, it) },
+            appType = info.applicationInfo.listCleanerAppType(),
+        )
+    }
+
     private fun read(
         kind: CleanupKind,
         discovered: DiscoveredComponent,
+        presentations: MutableMap<String, PackagePresentation>,
         appEnabledCache: MutableMap<String, Boolean?>? = null
     ): RootComponent {
         val info = discovered.info
@@ -330,21 +356,16 @@ class RootComponentCatalog(
             !appEnabled -> context.getString(R.string.root_owner_disabled)
             else -> null
         }
+        val app = presentation(info, presentations)
         return RootComponent(
             kind = kind,
             component = component,
             user = user,
             label = runCatching { info.loadLabel(pm).toString() }
                 .getOrDefault(component.shortClassName),
-            owner = ownerLabels.get(info.packageName) ?: runCatching {
-                info.applicationInfo.loadLabel(pm).toString()
-            }.getOrDefault(info.packageName).also {
-                ownerLabels.put(info.packageName, it)
-            },
-            icon = icons.get(info.packageName) ?: runCatching {
-                info.applicationInfo.loadIcon(pm).toBitmap(96, 96)
-            }.getOrNull()?.also { icons.put(info.packageName, it) },
-            appType = info.applicationInfo.listCleanerAppType(),
+            owner = app.owner,
+            icon = app.icon,
+            appType = app.appType,
             overrideState = raw,
             enabled = enabled,
             applicationEnabled = appEnabled,
@@ -359,7 +380,7 @@ class RootComponentCatalog(
         val discovered = query(target.kind).firstOrNull {
             componentKey(it.info) == target.component
         } ?: error(context.getString(R.string.root_component_missing))
-        val fresh = read(target.kind, discovered)
+        val fresh = read(target.kind, discovered, mutableMapOf<String, PackagePresentation>())
         check(fresh.blocked == null) {
             fresh.blocked ?: context.getString(R.string.root_operation_not_allowed)
         }

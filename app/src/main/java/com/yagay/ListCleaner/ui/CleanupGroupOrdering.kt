@@ -1,31 +1,39 @@
 package com.yagay.ListCleaner.ui
 
-/**
- * One ordering contract for Entry candidates, Root components and managed-rule
- * lists. Presentation-only: never reorder or change persisted cleanup rules.
- * Rank is precomputed by callers and used only by SELECTED_FIRST.
- */
-internal data class CleanupGroupOrderKey(
-    val stableId: String,
+private data class OrderedApp<T>(
+    val item: T,
+    val pinRank: Int?,
     val displayName: String,
     val packageName: String,
-    val selectionRank: Int = 2,
 )
 
-internal fun <T> orderCleanupAppGroups(
+/**
+ * One ordering contract for every app-group list: manually pinned apps first in the
+ * exact order of [pinnedPackages], then the remaining apps by display name A to Z
+ * (case-insensitive, tie-broken by package name). Selection state and rule count
+ * never affect the order.
+ */
+internal fun <T> orderAppsByPinThenName(
     groups: List<T>,
-    sort: UiAppSort,
-    keyOf: (T) -> CleanupGroupOrderKey,
+    pinnedPackages: List<String>,
+    packageOf: (T) -> String,
+    displayNameOf: (T) -> String,
 ): List<T> {
-    val keyed = groups.map { it to keyOf(it) }
-    val comparator = when (sort) {
-        UiAppSort.SELECTED_FIRST -> compareBy<Pair<T, CleanupGroupOrderKey>> { it.second.selectionRank }
-            .thenBy { it.second.displayName.lowercase() }
-            .thenBy { it.second.stableId }
-        UiAppSort.NAME -> compareBy<Pair<T, CleanupGroupOrderKey>> { it.second.displayName.lowercase() }
-            .thenBy { it.second.stableId }
-        UiAppSort.PACKAGE -> compareBy<Pair<T, CleanupGroupOrderKey>> { it.second.packageName.lowercase() }
-            .thenBy { it.second.stableId }
+    val pinRanks = HashMap<String, Int>()
+    pinnedPackages.forEachIndexed { index, packageName ->
+        if (packageName !in pinRanks) pinRanks[packageName] = index
     }
-    return keyed.sortedWith(comparator).map { it.first }
+    return groups.map { group ->
+        val packageName = packageOf(group)
+        OrderedApp(
+            item = group,
+            pinRank = pinRanks[packageName],
+            displayName = displayNameOf(group).lowercase(),
+            packageName = packageName,
+        )
+    }.sortedWith(
+        compareBy<OrderedApp<T>> { it.pinRank ?: Int.MAX_VALUE }
+            .thenBy { it.displayName }
+            .thenBy { it.packageName }
+    ).map { it.item }
 }

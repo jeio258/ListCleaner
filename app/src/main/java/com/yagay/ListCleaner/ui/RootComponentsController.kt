@@ -133,6 +133,16 @@ internal class RootComponentsController(
         refresh()
     }
 
+    /** Scan whichever profile is currently targeted; results are tagged with that profile. */
+    private suspend fun scanTargetUser(): RootComponentScan {
+        val userId = targetUserId
+        val scan = withContext(Dispatchers.IO) {
+            if (userId == app.spaces.currentUserId) catalog.scan()
+            else profileCatalog.scan(userId)
+        }
+        return scan.copy(scannedUserId = userId)
+    }
+
     fun refresh() {
         if (mutableBusy.value) {
             refreshPending = true
@@ -145,26 +155,12 @@ internal class RootComponentsController(
             try {
                 val packageRevisionBefore = packageChangeRevision()
                 val protocolBefore = app.runtime.value.componentDiscoveryProtocol
-                mutableScan.value = withContext(Dispatchers.IO) {
-                    if (targetUserId == app.spaces.currentUserId) catalog.scan()
-                    else profileCatalog.scan(targetUserId)
-                }.copy(scannedUserId = targetUserId)
-                try {
-                    withContext(Dispatchers.IO) {
-                        persistentComponents.syncRemote()
-                        app.synchronize()
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    Log.w(TAG, "Root runtime synchronization failed after local scan", failure)
-                }
-                val protocolAfter = app.runtime.value.componentDiscoveryProtocol
-                if (protocolAfter != protocolBefore) {
-                    mutableScan.value = withContext(Dispatchers.IO) {
-                    if (targetUserId == app.spaces.currentUserId) catalog.scan()
-                    else profileCatalog.scan(targetUserId)
-                }.copy(scannedUserId = targetUserId)
+                // Read-only scan: no component policy changed, so there is nothing to mirror to
+                // the runtime and no acknowledgement to request. Mutations own their sync path.
+                mutableScan.value = scanTargetUser()
+                // A protocol upgrade can change which registry answers discovery; rescan once.
+                if (app.runtime.value.componentDiscoveryProtocol != protocolBefore) {
+                    mutableScan.value = scanTargetUser()
                 }
                 // A partial scan must retry after the short cooldown rather than appearing fresh.
                 lastFullScanElapsed = ComponentScanRefreshPolicy.completedFullScanAt(

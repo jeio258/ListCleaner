@@ -52,8 +52,6 @@ enum class ComponentPersistenceResult {
     LOCAL_SAVED,
     FULLY_SYNCED;
 
-    val localSaved: Boolean get() = this != LOCAL_FAILED
-    val remoteSynced: Boolean get() = this == FULLY_SYNCED
 }
 
 /** Local source of truth plus a best-effort mirror into libxposed remote preferences. */

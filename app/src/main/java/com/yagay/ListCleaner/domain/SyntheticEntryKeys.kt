@@ -44,9 +44,7 @@ object SyntheticEntryKeys {
         return ComponentRule(kind, packageName, packageScopedClass(kind))
     }
 
-    /** Compatibility helpers retained for existing callers/tests. */
-    fun assistantPackageClass(): String = packageScopedClass(IntentKind.ASSISTANT)
-
+    /** Compatibility helper retained for existing callers/tests. */
     fun assistantPackageRule(packageName: String): ComponentRule =
         packageScopedRule(IntentKind.ASSISTANT, packageName)
 

@@ -70,8 +70,3 @@ fun normalizeBrowserHost(value: String?): String? {
         }) return null
     return host
 }
-
-fun ComponentCandidate.matchesBrowserHost(host: String): Boolean {
-    val normalized = normalizeBrowserHost(host) ?: return false
-    return rule.kind == IntentKind.DEEP_LINK && normalized in browserHosts
-}
