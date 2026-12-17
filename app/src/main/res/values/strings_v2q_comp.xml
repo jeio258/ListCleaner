@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home component tab: reset to default and component card labels -->
+    <string name="v2q_reset_default">Reset to default</string>
+    <string name="v2q_comp_card_stats">%1$d components · %2$d kinds</string>
+    <string name="v2q_comp_card_disabled">%1$d disabled</string>
+    <string name="v2q_comp_reset_confirm">Restore every component of every app to the system default (enabled)? This needs Root and cannot be undone automatically.</string>
+    <string name="v2q_comp_app_reset_confirm">Restore every component of this App to the system default (enabled)? This writes through Root and cannot be undone automatically.</string>
+    <string name="v2q_reset_confirm_generic">Restore this feature to the system default? This cannot be undone automatically.</string>
+</resources>

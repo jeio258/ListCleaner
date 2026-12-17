@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 首页组件标签：恢复默认与组件卡片文案 -->
+    <string name="v2q_reset_default">恢复默认</string>
+    <string name="v2q_comp_card_stats">%1$d 个组件 · %2$d 类</string>
+    <string name="v2q_comp_card_disabled">%1$d 个已禁用</string>
+    <string name="v2q_comp_reset_confirm">把所有应用的组件恢复为系统默认（启用）？此操作需要 Root，且无法自动撤销。</string>
+    <string name="v2q_comp_app_reset_confirm">把这个应用的组件全部恢复为系统默认（启用）？此操作通过 Root 写入，无法自动撤销。</string>
+    <string name="v2q_reset_confirm_generic">把这个功能恢复为系统默认？此操作无法自动撤销。</string>
+</resources>
