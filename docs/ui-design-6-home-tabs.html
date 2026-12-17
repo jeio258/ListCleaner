@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ListCleaner · UI 方案 06 · 首页四标签 + App 子菜单「文本处理」分段</title>
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#0b1220;color:#e2e8f0;line-height:1.65;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;font-size:15px}
+:root{
+  --bg:#0b1220; --s1:#1e293b; --s2:#334155; --s3:#475569;
+  --line:#2b3a4f; --line2:#334155;
+  --tx:#f1f5f9; --tx2:#94a3b8; --tx3:#64748b;
+  --ac:#f97316; --ac2:#fdba74; --acsoft:rgba(249,115,22,.14); --acline:rgba(249,115,22,.45);
+  --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+h1,h2,h3,h4{margin:0;line-height:1.3;font-weight:650;color:#f8fafc}
+p{margin:0 0 12px}
+code{font-family:var(--mono);font-size:.88em;background:#172033;border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:#cbd5e1}
+.page{max-width:1340px;margin:0 auto;padding:56px 28px 120px}
+.hero{border-bottom:1px solid var(--line);padding-bottom:34px;margin-bottom:48px}
+.hero__kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ac2);border:1px solid var(--acline);background:var(--acsoft);padding:5px 12px;border-radius:999px;margin-bottom:20px}
+.hero h1{font-size:42px;letter-spacing:-.02em;margin-bottom:10px}
+.hero h1 span{color:var(--ac)}
+.hero__sub{font-size:16px;color:#cbd5e1;max-width:880px;margin-bottom:22px}
+.hero__meta{display:flex;flex-wrap:wrap;gap:10px}
+.mchip{font-size:12.5px;color:#cbd5e1;background:var(--s1);border:1px solid var(--s2);padding:6px 12px;border-radius:9px}
+.mchip b{color:var(--ac2);font-weight:600}
+.sec{margin:0 0 72px}
+.sec__hd{display:flex;align-items:baseline;gap:14px;margin-bottom:10px}
+.sec__no{font-family:var(--mono);font-size:12px;color:var(--ac);border:1px solid var(--acline);background:var(--acsoft);border-radius:6px;padding:2px 7px}
+.sec h2{font-size:26px;letter-spacing:-.01em}
+.sec__lead{color:var(--tx2);font-size:14.5px;max-width:920px;margin:0 0 22px}
+.note{border-left:3px solid var(--ac);background:rgba(249,115,22,.07);border-radius:0 10px 10px 0;padding:12px 16px;font-size:13.5px;color:#e2e8f0;margin:16px 0}
+.note b{color:var(--ac2)}
+.note--mute{border-left-color:var(--s3);background:rgba(51,65,85,.28)}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px;margin:14px 0 6px;border-radius:12px;overflow:hidden}
+.tbl th,.tbl td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top;color:#cbd5e1}
+.tbl th{background:#1a2537;color:#e2e8f0;font-weight:600;font-size:12.5px}
+.tbl td b{color:#f1f5f9}
+.tbl .del{color:#fca5a5}
+.tbl .add{color:#86efac}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--s1);border:1px solid var(--line2);border-radius:16px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:15px;color:#f1f5f9}
+.card p{margin:0;font-size:13px;color:var(--tx2)}
+.card--ac{border-color:var(--acline);background:linear-gradient(180deg,rgba(249,115,22,.09),rgba(249,115,22,.02))}
+.card__tag{display:inline-block;font-size:11px;letter-spacing:.06em;color:var(--ac2);border:1px solid var(--acline);border-radius:5px;padding:1px 6px;margin-bottom:9px}
+
+/* nav map */
+.navmap{background:linear-gradient(180deg,#101a2b,#0d1522);border:1px solid var(--line2);border-radius:20px;padding:26px 24px}
+.nm-global{border:1px dashed var(--s3);border-radius:12px;padding:12px 14px;margin-bottom:14px;background:rgba(51,65,85,.16)}
+.nm-global__t{font-size:11.5px;color:var(--tx2);margin-bottom:9px;letter-spacing:.04em}
+.nm-global__r{display:flex;flex-wrap:wrap;gap:7px}
+.nm-tag{font-size:12px;color:#dbe3ee;background:#1b2740;border:1px solid #35486a;border-radius:7px;padding:4px 9px}
+.nm-tag--ac{color:var(--ac2);border-color:var(--acline);background:var(--acsoft)}
+.nm-tag--del{color:#c9a0a0;border-color:#5d3a3a;background:#241a1f;text-decoration:line-through;text-decoration-color:rgba(248,113,113,.7)}
+.nm-row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.nm-col{flex:1 1 240px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.node{border:1px solid var(--s2);background:var(--s1);border-radius:12px;padding:9px 14px;text-align:center;font-size:13.5px;color:#f1f5f9;width:100%}
+.node em{display:block;font-style:normal;font-size:11px;color:var(--tx2);margin-top:1px}
+.node--root{border-color:var(--acline);background:rgba(249,115,22,.13)}
+.node--tab{border-color:#3f6ea8;background:#16233a;font-size:13px}
+.node--sub{border-color:#3f6ea8;background:#132035;font-size:12.5px}
+.node--item{font-size:12px;padding:7px 10px;background:#141d2e;color:var(--tx2)}
+.vline{width:2px;height:16px;background:var(--s3)}
+
+/* phones */
+.phones{display:flex;flex-wrap:wrap;gap:64px 44px;justify-content:center;margin-top:28px}
+.phone{width:390px;flex:0 0 auto}
+.phone__frame{position:relative;width:390px;height:844px;border-radius:46px;overflow:hidden;box-shadow:0 0 0 9px #0d1522,0 0 0 10px #3d4d66,0 34px 70px -26px rgba(0,0,0,.95)}
+.phone__screen{position:relative;width:390px;height:844px;border-radius:38px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+.cap{max-width:390px;margin-top:16px}
+.cap__t{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;color:#f1f5f9;margin-bottom:7px}
+.cap__no{font-family:var(--mono);font-size:11px;color:var(--ac);border:1px solid var(--acline);background:var(--acsoft);border-radius:5px;padding:1px 6px}
+.cap ul{margin:0;padding-left:16px}
+.cap li{font-size:12.5px;color:var(--tx2);margin:3px 0;line-height:1.55}
+.cap li b{color:#cbd5e1;font-weight:600}
+.sb{height:46px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:6px 24px 0 26px}
+.sb__t{font-size:12.5px;font-weight:650;color:#e8eef7}
+.sb__i{display:flex;align-items:center;gap:5px;color:#cbd5e1;font-size:11px}
+.ib{width:36px;height:36px;flex:0 0 auto;border-radius:11px;background:transparent;color:#cbd5e1;display:grid;place-items:center}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ic--sm{width:15px;height:15px}
+.topbar{display:flex;align-items:center;gap:4px;padding:4px 10px 6px}
+.topbar__t{flex:1;font-size:19px;font-weight:650;color:#f8fafc;padding-left:4px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(74,222,128,.16);margin-right:10px}
+.scr{flex:1;min-height:0;overflow:hidden;padding:0 14px 8px;position:relative}
+.scr::after{content:"";position:absolute;left:0;right:0;bottom:0;height:38px;pointer-events:none;background:linear-gradient(180deg,rgba(11,18,32,0),rgba(11,18,32,.98))}
+.tabs{display:flex;background:#141f31;border:1px solid #2c3d55;border-radius:13px;padding:3px;margin:0 14px 10px;gap:3px}
+.tabs__i{flex:1;text-align:center;font-size:12.5px;color:#93a4bb;padding:8px 2px;border-radius:10px;font-weight:500}
+.tabs__i--on{background:#334155;color:#f8fafc;font-weight:650;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.seg{display:flex;background:#141f31;border:1px solid #2c3d55;border-radius:11px;padding:3px;margin:0 0 10px;gap:3px}
+.seg__i{flex:1;text-align:center;font-size:12px;color:#93a4bb;padding:6px 2px;border-radius:8px}
+.seg__i--on{background:#334155;color:#f8fafc;font-weight:650}
+.search{display:flex;align-items:center;gap:9px;background:#141f31;border:1px solid #2c3d55;border-radius:13px;padding:10px 12px;color:var(--tx3);font-size:12.5px;margin-bottom:10px}
+.chips{display:flex;align-items:center;gap:7px;margin-bottom:10px;overflow:hidden}
+.chip{flex:0 0 auto;font-size:11.5px;color:#cbd5e1;background:#172033;border:1px solid #2f4058;border-radius:999px;padding:5px 11px}
+.chip--on{background:var(--acsoft);border-color:var(--acline);color:var(--ac2);font-weight:600}
+.chips__end{margin-left:auto;font-size:11.5px;color:var(--ac2);font-weight:600;border:1px solid var(--acline);background:var(--acsoft);border-radius:9px;padding:5px 10px;flex:0 0 auto}
+.chips--scroll .chip{font-size:11px;padding:4px 9px}
+.cnt{font-size:11px;color:var(--tx3);margin:0 2px 9px}
+.appgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.appcard{background:var(--s1);border:1px solid var(--line2);border-radius:15px;padding:11px 12px 10px;display:flex;flex-direction:column;gap:7px}
+.appcard__hd{display:flex;align-items:flex-start;justify-content:space-between}
+.appicon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:15px;font-weight:650;color:#fff;background:var(--c,#475569)}
+.appcard__lock{color:#5d6e85;display:grid;place-items:center;height:16px}
+.appcard__n{font-size:13.5px;font-weight:650;color:#f1f5f9;line-height:1.25}
+.appcard__d{font-size:10.5px;color:#8ea0b8;line-height:1.3}
+.appcard__f{display:flex;justify-content:space-between;font-size:10px;color:var(--tx3);border-top:1px solid rgba(71,85,105,.45);padding-top:6px}
+.appcard__f b{color:#a9bacd;font-weight:600}
+.row{display:flex;align-items:center;gap:8px;padding:9px 7px;border-bottom:1px solid rgba(71,85,105,.42)}
+.row__b{flex:1;min-width:0}
+.row__t{font-size:13px;font-weight:550;color:#eef3fa;line-height:1.35}
+.row__s{font-size:10.5px;color:#7f90a7;margin-top:2px}
+.row__m{display:flex;align-items:center;gap:5px;font-size:10.5px;color:#7f90a7;margin-top:3px;flex-wrap:wrap}
+.tag{font-size:9.5px;color:#9fb0c6;background:#1b2740;border-radius:4px;padding:0 4px;font-family:var(--mono)}
+.tag--warn{color:#fcd34d;background:rgba(251,191,36,.12)}
+.tag--bad{color:#fca5a5;background:rgba(248,113,113,.12)}
+.tag--ok{color:#86efac;background:rgba(74,222,128,.12)}
+.cls{font-family:var(--mono);font-size:9.5px;color:#8b9cb3;background:#111a28;border:1px solid #29384d;border-radius:4px;padding:0 4px;max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tri{width:19px;height:19px;border-radius:6px;border:1.6px solid #64748b;display:grid;place-items:center;flex:0 0 auto}
+.tri--on{background:var(--ac);border-color:var(--ac);color:#fff}
+.tri--on svg{width:12px;height:12px;stroke:#fff;stroke-width:3}
+.sw{width:34px;height:20px;border-radius:999px;background:#3d4d66;position:relative;flex:0 0 auto}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#cbd5e1}
+.sw--on{background:var(--ac)}
+.sw--on::after{left:16px;background:#fff}
+.lk{width:26px;height:26px;flex:0 0 auto;display:grid;place-items:center;color:#5d6e85}
+.lk--on{color:var(--ac);background:var(--acsoft);border-radius:7px}
+.rename{font-size:10.5px;color:#cbd5e1;background:#1b2941;border:1px solid #31445f;border-radius:7px;padding:3px 7px;flex:0 0 auto}
+.apphd{display:flex;align-items:center;gap:9px;padding:6px 12px 10px}
+.apphd__n{font-size:15px;font-weight:650;color:#f8fafc;line-height:1.25}
+.apphd__p{font-size:10.5px;color:var(--tx3);font-family:var(--mono)}
+.bar{flex:0 0 auto;margin:0 12px 8px;border-radius:13px;padding:9px 12px;display:flex;align-items:center;gap:10px;background:#1c2942;border:1px solid #35496a}
+.bar--pending{background:linear-gradient(90deg,rgba(249,115,22,.16),#1c2942);border-color:var(--acline)}
+.bar__l{flex:1;font-size:12px;color:#cbd5e1}
+.btn{font-size:12px;font-weight:600;border-radius:9px;padding:7px 12px;border:1px solid transparent}
+.btn--ac{background:var(--ac);color:#1a1005}
+.btn--ghost{background:transparent;color:#b9c8da;border-color:#3d5273}
+.ghost{font-size:11px;color:var(--ac2);background:transparent;border:1px solid var(--acline);border-radius:8px;padding:5px 10px;display:inline-block;margin-bottom:8px}
+.scrim{position:absolute;inset:0;background:rgba(6,10,18,.66);z-index:20}
+.drawer{position:absolute;top:0;left:0;bottom:0;width:308px;background:#16202f;z-index:21;border-right:1px solid #33475f;padding:0 0 14px;display:flex;flex-direction:column}
+.drawer__hd{padding:44px 18px 12px;border-bottom:1px solid rgba(71,85,105,.5)}
+.drawer__brand{font-size:16px;font-weight:650;color:#f8fafc}
+.drawer__space{display:flex;align-items:center;gap:9px;margin:12px 18px 0;padding:9px 11px;border-radius:11px;background:#1b2740;border:1px solid #33475f}
+.drawer__space b{font-size:12.5px;color:#f1f5f9;display:block;line-height:1.3}
+.drawer__space span{font-size:10px;color:var(--tx3);display:block}
+.drawer__nav{padding:12px 10px 0;display:flex;flex-direction:column;gap:1px}
+.dnav{display:flex;align-items:center;gap:11px;padding:10px 10px;border-radius:10px;color:#cbd5e1;font-size:13px}
+.dnav__i{width:30px;height:30px;border-radius:9px;background:#1b2740;display:grid;place-items:center;color:#9fb0c6;flex:0 0 auto;font-size:12px}
+.drawer__ft{margin-top:auto;padding:12px 18px 0;border-top:1px solid rgba(71,85,105,.5);font-size:10.5px;color:var(--tx3);line-height:1.5}
+.empty{padding:30px 22px;text-align:center}
+.empty__t{font-size:14px;font-weight:650;color:#f1f5f9;margin-bottom:6px}
+.empty__b{font-size:12px;color:#8ea0b8;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="hero__kicker">ListCleaner · UI 方案 06（现行）</div>
+    <h1>首页四标签 · <span>App 子菜单新增「文本处理」分段</span></h1>
+    <p class="hero__sub">
+      首页顶部四个标签：<b>分享菜单 / 组件 / 磁贴 / 文本处理</b>（组件、磁贴与文本处理都已上移到首页，App 子菜单只保留 分享菜单 | 文本处理）。
+      App 子菜单顶部沿用原来的分段标签样式，两个标签为 <b>分享菜单 | 文本处理</b>：
+      分享菜单（原「入口」，改名为实际功能名）、新增文本处理。
+      文本处理（长按选字弹出的文本菜单，如浏览器的「翻译 / 搜索 / 复制」那列）在这里列出该 App 注册的扩展项。
+      文本处理页提供完整的文本选择菜单控制：<b>隐藏与显示</b>（勾选隐藏，取消恢复，隐藏项仍留在列表）、
+      <b>菜单改名</b>（铅笔，最多 20 字，可恢复原名）、<b>拖动排序</b>（左侧手柄，松手自动保存，可恢复默认排序）、
+      <b>恢复动作与筛选同一行</b>（全选 = 全部显示 / 全不选 = 全部隐藏 / 恢复默认，都在同一行横向滚动）、安装卸载应用后自动刷新、设置跨重启保留。
+      只走 LSPosed Hook，不需要 Root。旧的 5 份设计稿已删除，只保留本文件。
+    </p>
+    <div class="hero__meta">
+      <span class="mchip"><b>首页</b> 分享菜单 / 组件 / 磁贴 / 文本处理</span>
+      <span class="mchip"><b>分享菜单</b> App 卡片列表</span>
+      <span class="mchip"><b>组件</b> 类型菜单 + 状态筛选</span>
+      <span class="mchip"><b>磁贴</b> 全局单页</span>
+      <span class="mchip"><b>App 子菜单</b> 分享菜单 / 文本处理</span>
+    </div>
+  </header>
+
+  <!-- 01 -->
+  <section class="sec">
+    <div class="sec__hd"><span class="sec__no">01</span><h2>导航结构</h2></div>
+    <p class="sec__lead">一条主干：首页（四标签）→ App 子菜单（分段：分享菜单 / 文本处理）→ 功能内容。抽屉只留真正的全局能力。</p>
+    <div class="navmap">
+      <div class="nm-global">
+        <div class="nm-global__t">抽屉 · 全局层（已删：全局搜索、组件总览 · 跨应用、常用分类）</div>
+        <div class="nm-global__r">
+          <span class="nm-tag nm-tag--del">全局搜索</span>
+          <span class="nm-tag nm-tag--del">组件总览 · 跨应用</span>
+          <span class="nm-tag nm-tag--del">常用分类</span>
+          <span class="nm-tag">优先级排序</span>
+          <span class="nm-tag">多用户空间</span>
+          <span class="nm-tag">备份与恢复</span>
+          <span class="nm-tag">扫描与列表设置</span>
+          <span class="nm-tag">外观</span>
+          <span class="nm-tag">诊断</span>
+          <span class="nm-tag">通知管理</span>
+          <span class="nm-tag">LSPosed 作用域</span>
+          <span class="nm-tag">关于</span>
+        </div>
+      </div>
+      <div class="node node--root">首页 · 分享菜单 / 组件 / 磁贴 / 文本处理 四标签</div>
+      <div class="vline" style="margin:0 auto"></div>
+      <div class="nm-row">
+        <div class="nm-col">
+          <div class="node node--tab">分享菜单<em>App 卡片列表</em></div>
+          <div class="vline"></div>
+          <div class="node node--item">点 App → App 子菜单（分段：分享菜单 | 文本处理）</div>
+        </div>
+        <div class="nm-col">
+          <div class="node node--tab">组件<em>App 卡片列表</em></div>
+          <div class="vline"></div>
+          <div class="node node--item">点 App → 该 App 组件配置</div>
+          <div class="node node--item">类型菜单 + 状态筛选 + 全选</div>
+        </div>
+        <div class="nm-col">
+          <div class="node node--tab">磁贴<em>全局单页，不按 App</em></div>
+          <div class="vline"></div>
+          <div class="node node--item">全部磁贴平铺 + 所属 App</div>
+          <div class="node node--item">长按拖动排序 · 开关 · 命名 · 锁定</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section class="sec">
+    <div class="sec__hd"><span class="sec__no">02</span><h2>文本处理：文本选择菜单控制</h2></div>
+    <div class="grid2">
+      <div class="card card--ac">
+        <div class="card__tag">它管什么</div>
+        <h4>长按选中文字弹出的那个文本菜单</h4>
+        <p>长按文字时，菜单里常堆进一串用不到的「处理文本」扩展项（翻译、搜索、在浏览器打开…）。本页把这些扩展项集中列出：勾选隐藏、拖动调整顺序、改菜单显示名，改动自动保存，需要时一键恢复。只处理文字选择菜单中的扩展项，不读取选中文字，不修改系统 APK 或其他应用。</p>
+      </div>
+      <div class="card">
+        <div class="card__tag">不做什么</div>
+        <h4>不碰系统内置动作</h4>
+        <p>剪切 / 复制 / 粘贴 / 全选 / 分享等内置动作由应用现场生成，不在本页管理；系统固定项（如「朗读」）可以隐藏但不能拖动，位置由系统保留；已打开的菜单需关闭重开才显示最新设置。</p>
+      </div>
+    </div>
+    <table class="tbl">
+      <thead><tr><th style="width:20%">功能</th><th style="width:52%">行为</th><th style="width:28%">细节</th></tr></thead>
+      <tbody>
+        <tr><td><b>隐藏与显示</b></td><td>自动列出手机上所有文字处理扩展项；勾选后隐藏，取消勾选即可恢复显示；隐藏的项目仍保留在设置列表中</td><td>改动自动保存</td></tr>
+        <tr><td><b>菜单改名</b></td><td>点扩展项旁的铅笔设置菜单显示名称，最多 20 个字符；列表同时保留原名；清空或「恢复原名」后保存即可还原，隐藏和排序不受影响；隐藏项需先恢复显示才能编辑名称</td><td>名称缩短可减少文字占用</td></tr>
+        <tr><td><b>拖动排序</b></td><td>拖动左侧手柄调整普通扩展项的顺序，松手后自动保存，保存成功提示「已保存」；已隐藏的项目需先恢复显示才能拖动</td><td>固定项可隐藏不可拖</td></tr>
+        <tr><td><b>菜单顺序</b></td><td>列表默认按当前系统生成的菜单顺序排列，再应用你保存的排序；固定项与可移动项在同一列表中，调整其他项目时保留固定项位置</td><td>恢复默认排序也用系统顺序</td></tr>
+        <tr><td><b>恢复</b></td><td>与筛选 chip 同一行（横向滚动）：「全选 / 全不选」两态按钮（全选 = 全部显示，全不选 = 全部隐藏）、「恢复默认」（全部显示 + 恢复系统默认顺序 + 清除自定义改名，本 App 生效，弹确认）</td><td>不单独放底部</td></tr>
+        <tr><td><b>设置保留</b></td><td>重启手机、更新模块或退出模块应用后，已保存的隐藏、排序和名称设置都会保留</td><td>随配置持久化</td></tr>
+        <tr><td><b>自动刷新</b></td><td>返回本页或安装、卸载文字处理应用后，列表重新读取手机上的选项，保留你的隐藏、排序和名称设置</td><td>清单变化时取消进行中的拖动</td></tr>
+        <tr><td><b>异常恢复</b></td><td>保存结果暂时无法确认时，可「重新核对」，也可经二次确认后放弃未保存更改并读取手机当前设置</td><td>已生效的设置会保留</td></tr>
+        <tr><td><b>长列表操作</b></td><td>标题和恢复按钮始终可见；列表较长时，拖动到上、下边缘会自动滚动</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <div class="note note--mute">
+      <b>在 App 子菜单里的位置：</b>与「分享菜单」同一层的分段标签（分享菜单 | 文本处理），
+      组件与磁贴都已在首页标签里，子菜单不再保留它们的入口。
+      分享菜单分段管 32 种入口类型；文本处理分段只管 <code>PROCESS_TEXT</code> 一种，
+      提供更完整的控制（隐藏、改名、拖动排序、恢复），因为它对应的是长按选字那一个菜单。
+      恢复动作不放在页面底部，与筛选 chip 放在同一行（横向滚动）：全部 / 已隐藏 / 未隐藏 / 已锁定 / 全选（两态）/ 恢复默认。
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section class="sec">
+    <div class="sec__hd"><span class="sec__no">03</span><h2>线框</h2></div>
+    <div class="phones">
+
+      <!-- P1 首页 · 分享菜单标签 -->
+      <div class="phone">
+        <div class="phone__frame"><div class="phone__screen">
+          <div class="sb"><span class="sb__t">12:30</span><span class="sb__i">100%</span></div>
+          <div class="topbar"><div class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div><div class="topbar__t">分享菜单</div><div class="dot"></div></div>
+          <div class="tabs"><div class="tabs__i tabs__i--on">分享菜单</div><div class="tabs__i">组件</div><div class="tabs__i">磁贴</div></div>
+          <div class="scr">
+            <div class="search"><svg class="ic ic--sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>筛选应用或包名</div>
+            <div class="chips"><span class="chip chip--on">全部</span><span class="chip">已隐藏</span><span class="chip">未隐藏</span><span class="chip">已锁定</span><span class="chips__end">选项</span></div>
+            <div class="cnt">显示 62 个</div>
+            <div class="appgrid">
+              <div class="appcard"><div class="appcard__hd"><div class="appicon" style="--c:#2f6fd0">Q</div><div class="appcard__lock"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div></div><div class="appcard__n">QQ</div><div class="appcard__d">12 条规则 · 4 个语义组</div><div class="appcard__f"><span>0 条已隐藏</span><b>›</b></div></div>
+              <div class="appcard"><div class="appcard__hd"><div class="appicon" style="--c:#2ea86b">微</div><div class="appcard__lock"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div></div><div class="appcard__n">微信</div><div class="appcard__d">8 条规则 · 3 个语义组</div><div class="appcard__f"><span>2 条已隐藏</span><b>›</b></div></div>
+              <div class="appcard"><div class="appcard__hd"><div class="appicon" style="--c:#7a5af5">M</div><div class="appcard__lock"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div></div><div class="appcard__n">MT管理器</div><div class="appcard__d">12 条规则 · 4 个语义组</div><div class="appcard__f"><span>0 条已隐藏</span><b>›</b></div></div>
+              <div class="appcard"><div class="appcard__hd"><div class="appicon" style="--c:#d06a2f">1</div><div class="appcard__lock"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div></div><div class="appcard__n">123云盘</div><div class="appcard__d">3 条规则 · 2 个语义组</div><div class="appcard__f"><span>0 条已隐藏</span><b>›</b></div></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap">
+          <div class="cap__t"><span class="cap__no">P1</span>首页 · 分享菜单标签</div>
+          <ul>
+            <li>顶部四标签「分享菜单 / 组件 / 磁贴 / 文本处理」；分享菜单内就是 App 卡片列表，没有二级分段。</li>
+            <li>内容与现在的应用首页一致：搜索、显示模式筛选、选项菜单、App 卡片。</li>
+            <li>点 App → App 子菜单，顶部用分段标签在「分享菜单 | 文本处理」之间切换；组件与磁贴都在首页标签，不在子菜单。</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- P2 App 子菜单 · 文本处理分段 -->
+      <div class="phone">
+        <div class="phone__frame"><div class="phone__screen">
+          <div class="sb"><span class="sb__t">12:30</span><span class="sb__i">100%</span></div>
+          <div class="apphd"><div class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></div><div class="appicon" style="--c:#c0392b">C</div><div><div class="apphd__n">Chrome</div><div class="apphd__p">com.android.chrome</div></div></div>
+          <div class="tabs" style="margin:0 12px 10px"><div class="tabs__i">分享菜单</div><div class="tabs__i tabs__i--on">文本处理</div></div>
+          <div class="scr">
+            <div class="chips chips--scroll"><span class="chip chip--on">全部</span><span class="chip">已隐藏</span><span class="chip">未隐藏</span><span class="chip">已锁定</span><span class="chip">全选</span><span class="chip">恢复默认</span></div>
+            <div class="cnt">列出全部 3 个文本处理项 · 隐藏 1 项</div>
+            <div class="row">
+              <span class="rename">⠿</span>
+              <div class="tri tri--on"><svg viewBox="0 0 24 24"><path d="M5 13l4 4 10-10"/></svg></div>
+              <div class="row__b"><div class="row__t">翻译 <span class="tag tag--bad">已隐藏</span></div><div class="row__m"><span class="tag">PROCESS_TEXT</span><span class="cls">TranslateActivity</span></div></div>
+              <div class="lk lk--on"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div>
+            </div>
+            <div class="row">
+              <span class="rename">⠿</span>
+              <div class="tri"></div>
+              <div class="row__b"><div class="row__t">搜索</div><div class="row__m"><span class="tag">PROCESS_TEXT</span><span class="cls">SearchTextActivity</span></div></div>
+              <span class="rename">✎</span>
+              <div class="lk"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div>
+            </div>
+            <div class="row">
+              <span class="rename">⠿</span>
+              <div class="tri"></div>
+              <div class="row__b"><div class="row__t">在 Chrome 中打开</div><div class="row__m"><span class="tag">PROCESS_TEXT</span><span class="cls">OpenInChromeActivity</span></div></div>
+              <span class="rename">✎</span>
+              <div class="lk"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div>
+            </div>
+          </div>
+          <div class="bar bar--pending"><div class="bar__l">待应用文本处理变更 1 项</div><div class="btn btn--ghost">放弃</div><div class="btn btn--ac">应用更改</div></div>
+        </div></div>
+        <div class="cap">
+          <div class="cap__t"><span class="cap__no">P2</span>App 子菜单 · 文本处理分段</div>
+          <ul>
+            <li>点 App 进入 App 子菜单，顶部是<b>沿用原来样式的分段标签</b>：分享菜单 | 文本处理（组件与磁贴都在首页，不在子菜单）。</li>
+            <li>文本处理分段列出该 App 注册的 <code>PROCESS_TEXT</code> 扩展项：勾选隐藏、铅笔改名（≤20 字，隐藏项不可改）、拖动排序（左侧手柄）、锁定。</li>
+            <li><b>全部在同一行</b>（横向滚动）：全部 / 已隐藏 / 未隐藏 / 已锁定 / 全选（两态：全选=全部显示，全不选=全部隐藏）/ <b>恢复默认</b>（= 全部显示 + 恢复系统默认顺序 + 清除自定义改名，本 App 生效，弹确认）。</li>
+            <li>安装 / 卸载应用后自动重读扩展项，保留已有隐藏 / 排序 / 名称设置；改动自动保存。</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- P2b App 组件配置页（从首页组件标签进入） -->
+      <div class="phone">
+        <div class="phone__frame"><div class="phone__screen">
+          <div class="sb"><span class="sb__t">12:30</span><span class="sb__i">100%</span></div>
+          <div class="apphd"><div class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></div><div class="appicon" style="--c:#2f6fd0">Q</div><div><div class="apphd__n">QQ</div><div class="apphd__p">com.tencent.mobileqq</div></div></div>
+          <div class="scr">
+            <div class="chips chips--scroll"><span class="chip chip--on">全部</span><span class="chip">桌面入口</span><span class="chip">快捷方式</span><span class="chip">小组件</span><span class="chip">设备控制</span><span class="chip">账户认证</span></div>
+            <div class="chips"><span class="chip chip--on">全部</span><span class="chip">已禁用</span><span class="chip">已启用</span><span class="chip">已锁定</span><span class="chips__end">全选</span><span class="chip">恢复默认</span></div>
+            <div class="row"><div class="tri"></div><div class="row__b"><div class="row__t">AuthenticationService</div><div class="row__m"><span class="tag">AUTHENTICATOR</span><span class="tag tag--ok">默认启用</span><span class="cls">.contactsync</span></div></div><div class="lk"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div><div class="sw sw--on"></div></div>
+            <div class="row"><div class="tri"></div><div class="row__b"><div class="row__t">Alias10SplashActivity</div><div class="row__m"><span class="tag">LAUNCHER</span><span class="tag tag--bad">已禁用</span><span class="cls">.activity.Alias10</span></div></div><div class="lk"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div><div class="sw"></div></div>
+            <div class="row"><div class="tri"></div><div class="row__b"><div class="row__t">QQWidgetProvider</div><div class="row__m"><span class="tag">WIDGET</span><span class="tag tag--warn">已锁定</span><span class="cls">.widget.QQWidget</span></div></div><div class="lk lk--on"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div><div class="sw sw--on"></div></div>
+          </div>
+          <div class="bar bar--pending"><div class="bar__l">待应用组件变更 1 项</div><div class="btn btn--ghost">放弃</div><div class="btn btn--ac">应用更改</div></div>
+        </div></div>
+        <div class="cap">
+          <div class="cap__t"><span class="cap__no">P2b</span>App 组件配置页（从首页组件标签进入）</div>
+          <ul>
+            <li>从首页「组件」标签点 App 进入；App 子菜单里没有组件标签（组件已上移首页）。</li>
+            <li>第一行：组件类型（全部 / 桌面入口 / 快捷方式 / 小组件 / 设备控制 / 账户认证）。</li>
+            <li>第二行同一行（横向滚动）：全部 / 已禁用 / 已启用 / 已锁定 / 全选 / <b>恢复默认</b>（= 该 App 组件全部恢复系统默认启用，弹确认，走 Root）。</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- P3 首页 · 组件标签 -->
+      <div class="phone">
+        <div class="phone__frame"><div class="phone__screen">
+          <div class="sb"><span class="sb__t">12:30</span><span class="sb__i">100%</span></div>
+          <div class="topbar"><div class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div><div class="topbar__t">分享菜单</div><div class="dot"></div></div>
+          <div class="tabs"><div class="tabs__i">分享菜单</div><div class="tabs__i tabs__i--on">组件</div><div class="tabs__i">磁贴</div></div>
+          <div class="scr">
+            <div class="search"><svg class="ic ic--sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>筛选应用或包名</div>
+            <div class="chips chips--scroll"><span class="chip chip--on">全部</span><span class="chip">桌面入口</span><span class="chip">快捷方式</span><span class="chip">小组件</span><span class="chip">设备控制</span><span class="chip">账户认证</span></div>
+            <div class="chips"><span class="chip chip--on">全部</span><span class="chip">已禁用</span><span class="chip">已启用</span><span class="chip">已锁定</span><span class="chips__end">选项</span></div>
+            <div class="cnt">显示 58 个</div>
+            <div class="appgrid">
+              <div class="appcard"><div class="appcard__hd"><div class="appicon" style="--c:#2f6fd0">Q</div><div class="appcard__lock"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div></div><div class="appcard__n">QQ</div><div class="appcard__d">27 个组件 · 4 类</div><div class="appcard__f"><span>21 个已禁用</span><b>›</b></div></div>
+              <div class="appcard"><div class="appcard__hd"><div class="appicon" style="--c:#2ea86b">微</div><div class="appcard__lock"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div></div><div class="appcard__n">微信</div><div class="appcard__d">14 个组件 · 3 类</div><div class="appcard__f"><span>0 个已禁用</span><b>›</b></div></div>
+              <div class="appcard"><div class="appcard__hd"><div class="appicon" style="--c:#7a5af5">M</div><div class="appcard__lock"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div></div><div class="appcard__n">MT管理器</div><div class="appcard__d">5 个组件 · 2 类</div><div class="appcard__f"><span>2 个已禁用</span><b>›</b></div></div>
+              <div class="appcard"><div class="appcard__hd"><div class="appicon" style="--c:#d06a2f">1</div><div class="appcard__lock"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div></div><div class="appcard__n">123云盘</div><div class="appcard__d">3 个组件 · 1 类</div><div class="appcard__f"><span>0 个已禁用</span><b>›</b></div></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap">
+          <div class="cap__t"><span class="cap__no">P3</span>首页 · 组件标签</div>
+          <ul>
+            <li>两行菜单：组件类型（全部 / 桌面入口 / 快捷方式 / 小组件 / 设备控制 / 账户认证）+ 状态（全部 / 已禁用 / 已启用 / 已锁定）。</li>
+            <li>App 卡片列表；点 App → 该 App 的组件配置页（平铺行、开关、锁定）。</li>
+            <li>右侧「选项」菜单含「恢复所有隐藏的入口」与「恢复默认」（全部组件恢复系统默认启用，弹确认）。</li>
+            <li>组件里不含磁贴。</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- P5 磁贴全局 -->
+      <div class="phone">
+        <div class="phone__frame"><div class="phone__screen">
+          <div class="sb"><span class="sb__t">12:30</span><span class="sb__i">100%</span></div>
+          <div class="topbar"><div class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div><div class="topbar__t">分享菜单</div><div class="dot"></div></div>
+          <div class="tabs"><div class="tabs__i">分享菜单</div><div class="tabs__i">组件</div><div class="tabs__i tabs__i--on">磁贴</div></div>
+          <div class="scr">
+            <div class="search"><svg class="ic ic--sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>筛选磁贴或应用</div>
+            <div class="chips"><span class="chip chip--on">全部</span><span class="chip">已禁用</span><span class="chip">已启用</span><span class="chip">已锁定</span><span class="chips__end">全选</span></div>
+            <div class="cnt">显示 9 个磁贴（全局）</div>
+            <div class="row"><span class="rename">⠿</span><div class="tri"></div><div class="row__b"><div class="row__t">快捷登录</div><div class="row__s">QQ · com.tencent.mobileqq</div><div class="row__m"><span class="tag tag--ok">已启用</span><span class="cls">.tile.LoginTile</span></div></div><span class="rename">命名</span><div class="lk"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div><div class="sw sw--on"></div></div>
+            <div class="row"><span class="rename">⠿</span><div class="tri"></div><div class="row__b"><div class="row__t">扫一扫</div><div class="row__s">QQ · com.tencent.mobileqq</div><div class="row__m"><span class="tag tag--ok">已启用</span><span class="cls">.tile.ScanTile</span></div></div><span class="rename">命名</span><div class="lk"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div><div class="sw sw--on"></div></div>
+            <div class="row"><span class="rename">⠿</span><div class="tri"></div><div class="row__b"><div class="row__t">深色模式</div><div class="row__s">系统界面 · com.android.systemui</div><div class="row__m"><span class="tag tag--bad">已禁用</span><span class="cls">.qs.DarkTile</span></div></div><span class="rename">命名</span><div class="lk"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div><div class="sw"></div></div>
+            <div class="row"><span class="rename">⠿</span><div class="tri"></div><div class="row__b"><div class="row__t">省电模式</div><div class="row__s">电池 · com.android.settings</div><div class="row__m"><span class="tag tag--warn">已锁定</span><span class="cls">.qs.BatteryTile</span></div></div><span class="rename">命名</span><div class="lk lk--on"><svg class="ic ic--sm" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div><div class="sw sw--on"></div></div>
+          </div>
+        </div></div>
+        <div class="cap">
+          <div class="cap__t"><span class="cap__no">P4</span>首页 · 磁贴标签（全局单页）</div>
+          <ul>
+            <li>不再有 App 卡片层；每行带所属 App 名 + 包名。</li>
+            <li>不再有单独的「编辑磁贴顺序」页：<b>每行左侧拖动手柄</b>（长按拖动）直接调整磁贴顺序，松手自动保存；系统固定项可隐藏不可拖。</li>
+            <li>搜索、状态筛选、两态全选、命名、锁定、开关、待应用条；拖动手柄与其它操作同一行。</li>
+            <li>隐藏 = 关掉开关（禁用该 TileService），行仍在本页可见、可重新启用。</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- P6 抽屉 -->
+      <div class="phone">
+        <div class="phone__frame"><div class="phone__screen">
+          <div class="sb"><span class="sb__t">12:30</span><span class="sb__i">100%</span></div>
+          <div class="scrim"></div>
+          <div class="drawer">
+            <div class="drawer__hd"><div class="drawer__brand">列表清理</div></div>
+            <div class="drawer__space"><div><b>当前用户空间</b><span>用户 0</span></div></div>
+            <div class="drawer__nav">
+              <div class="dnav"><div class="dnav__i">⇅</div>优先级排序</div>
+              <div class="dnav"><div class="dnav__i">◎</div>多用户空间</div>
+              <div class="dnav"><div class="dnav__i">⤓</div>备份与恢复</div>
+              <div class="dnav"><div class="dnav__i">⚙</div>扫描与列表设置</div>
+              <div class="dnav"><div class="dnav__i">◐</div>外观</div>
+              <div class="dnav"><div class="dnav__i">♥</div>诊断</div>
+              <div class="dnav"><div class="dnav__i">◔</div>通知管理</div>
+              <div class="dnav"><div class="dnav__i">⛨</div>LSPosed 作用域</div>
+              <div class="dnav"><div class="dnav__i">i</div>关于</div>
+            </div>
+            <div class="drawer__ft">规则、优先级顺序和组件状态均保存在本机。分享诊断包前请检查其中的隐私内容。</div>
+          </div>
+        </div></div>
+        <div class="cap">
+          <div class="cap__t"><span class="cap__no">P5</span>抽屉（已删三项）</div>
+          <ul>
+            <li>已删：全局搜索、组件总览 · 跨应用、常用分类。</li>
+            <li>其余不变。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03b -->
+  <section class="sec">
+    <div class="sec__hd"><span class="sec__no">03b</span><h2>「恢复默认」入口放哪：统一放在同一行动作区</h2></div>
+    <p class="sec__lead">每个功能各自有「恢复默认」，只重置本功能、不动其它功能，避免全局一键重置误伤。位置统一：与筛选 chip 同一行（横向滚动）的最右端，一个 chip「恢复默认」，点击弹确认框显示将影响多少项。</p>
+    <table class="tbl">
+      <thead><tr><th style="width:24%">功能</th><th style="width:38%">入口位置</th><th style="width:38%">恢复默认 =</th></tr></thead>
+      <tbody>
+        <tr><td><b>分享菜单 · App 内</b></td><td>App 子菜单 → 分享菜单分段，筛选行（隐藏 / 显示 / 显示全部 + 全选）右端</td><td>该 App 的入口规则全部取消（= 全部显示）；不改全局显示模式</td></tr>
+        <tr><td><b>分享菜单 · 首页</b></td><td>首页「选项」菜单 →「恢复所有隐藏的入口」（已有，二次确认）</td><td>当前空间全部 App 的入口规则取消</td></tr>
+        <tr><td><b>组件 · App 内</b></td><td>首页「组件」标签点 App 进入的组件配置页，状态筛选行（全部 / 已禁用 / 已启用 / 已锁定 / 全选）右端</td><td>该 App 被禁用的组件恢复系统默认启用（走 Root，弹确认，显示系统应用风险提示）</td></tr>
+        <tr><td><b>组件 · 首页</b></td><td>首页组件标签「选项」菜单</td><td>当前空间全部 App 的组件恢复系统默认启用（弹确认）</td></tr>
+        <tr><td><b>文本处理 · App 内</b></td><td>App 子菜单 → 文本处理分段，筛选行（全部 / 已隐藏 / 未隐藏 / 已锁定 / 全选）右端</td><td>该 App 的文本处理：全部显示 + 恢复系统默认顺序 + 清除自定义改名</td></tr>
+        <tr><td><b>优先级</b></td><td>抽屉 → 优先级排序页，类别切换行右端</td><td>清除该类别已保存的顺序，恢复系统默认顺序</td></tr>
+        <tr><td><b>磁贴</b></td><td class="del">不做「恢复默认」</td><td class="del">磁贴顺序编辑器已有「恢复系统顺序」；开关/命名各自手动改</td></tr>
+        <tr><td><b>设置 / 外观</b></td><td>扫描与列表设置页底部（已有「恢复默认设置」）</td><td>重置全部 UI 偏好（外观、列表、扫描），不动规则/锁定/优先级</td></tr>
+      </tbody>
+    </table>
+    <h3 style="font-size:17px;margin:26px 0 10px">排序方式统一：长按拖动</h3>
+    <table class="tbl">
+      <thead><tr><th style="width:24%">功能</th><th style="width:38%">现在</th><th style="width:38%">改后</th></tr></thead>
+      <tbody>
+        <tr><td><b>磁贴</b></td><td>顶部单独「编辑磁贴顺序」入口 → 独立编辑页</td><td class="add">删掉该入口与编辑页；磁贴行左侧手柄长按拖动排序，松手自动保存；系统固定项可隐藏不可拖</td></tr>
+        <tr><td><b>文本处理</b></td><td>已有左侧手柄拖动排序</td><td>不变（与磁贴同一套手柄样式）</td></tr>
+        <tr><td><b>优先级排序</b></td><td>抽屉页里上移 / 下移箭头</td><td class="add">加左侧拖动手柄，长按拖动排序；上移 / 下移箭头保留作为无障碍备用</td></tr>
+        <tr><td><b>组件顺序</b></td><td>已有拖动手柄 + 上移 / 下移</td><td>不变</td></tr>
+      </tbody>
+    </table>
+    <div class="note note--mute">
+      <b>为什么放同一行而不是「选项」菜单：</b>文本处理已经用同一行（全选 / 恢复默认）的形式；同一行里筛选、全选、恢复默认都是对当前列表的直接动作，一眼可见、少一次点开菜单；
+      「选项」菜单只保留全局级别的动作（恢复所有隐藏的入口）。确认弹窗是唯一防误触层，不再叠第三层。
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section class="sec">
+    <div class="sec__hd"><span class="sec__no">04</span><h2>待实现清单</h2></div>
+    <table class="tbl">
+      <thead><tr><th style="width:34%">项</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td><b>首页四标签</b></td><td>标题随标签变化；四标签「分享菜单 / 组件 / 磁贴 / 文本处理」</td></tr>
+        <tr><td><b>App 面板</b></td><td>删除顶部维度切换；点哪个标签的 App 就进哪个功能页</td></tr>
+        <tr><td><b>组件页</b></td><td>两行菜单（类型 + 状态）+ 平铺组件行；不含磁贴；同一行加「恢复默认」（该 App 组件恢复系统默认启用，弹确认，走 Root）；首页组件标签的「选项」菜单也含「恢复默认」</td></tr>
+        <tr><td><b>磁贴页</b></td><td>全局单页；所属 App 名 + 包名；无 App 卡片层；<b>长按行左侧手柄直接拖动排序</b>（松手自动保存），不再单列「编辑磁贴顺序」页</td></tr>
+        <tr><td><b>文本处理</b></td><td>放在 App 子菜单的分段标签里（分享菜单 | 文本处理），组件与磁贴不进子菜单；恢复动作与筛选同一行（全部 / 已隐藏 / 未隐藏 / 已锁定 / 全选 / 恢复默认，同一行横向滚动）；列出该 App 的 PROCESS_TEXT 扩展项；隐藏 / 改名（铅笔，≤20 字，可恢复原名）/ 拖动排序 / 同一行「恢复默认」（全部显示 + 恢复系统默认顺序 + 清除自定义改名，本 App 生效，弹确认）/ 自动刷新 / 设置保留；只走 Hook，不需 Root</td></tr>
+        <tr><td><b>排序统一</b></td><td>磁贴删「编辑磁贴顺序」页，改为行内长按拖动手柄；文本处理保持拖动手柄；抽屉优先级页新增拖动手柄（保留上移/下移箭头作无障碍备用）；组件顺序不变</td></tr>
+        <tr><td><b>抽屉</b></td><td>已删：全局搜索、组件总览 · 跨应用、常用分类</td></tr>
+        <tr><td><b>各功能「恢复默认」</b></td><td>统一放在功能页的同一行动作区（筛选 chip 同一行，右端）；首页标签放在「选项」菜单；优先级页放在类别切换行右端；磁贴不做「恢复默认」（磁贴顺序编辑器已有「恢复系统顺序」）</td></tr>
+        <tr><td><b>旧设计稿</b></td><td>已删除 ui-design-1 ~ 5，只保留本文件</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</div>
+</body>
+</html>
