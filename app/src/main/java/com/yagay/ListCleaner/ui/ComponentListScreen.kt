@@ -59,7 +59,7 @@ internal fun componentRowMatches(
         UiFilter.ALL -> true
         UiFilter.SHOW_SELECTED -> row.hidden || !row.item.enabled
         UiFilter.HIDE_SELECTED -> !row.hidden && row.item.enabled
-        UiFilter.LOCKED -> false
+        UiFilter.LOCKED -> row.item.locked
     }
     if (!matchesFilter) return false
     if (query.isBlank()) return true
