@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Danger zone: restore every hidden entry of this space -->
+    <string name="v2k_danger_restore_title">Restore all hidden entries</string>
+    <string name="v2k_danger_confirm_title">Restore all hidden entries?</string>
+    <string name="v2k_danger_confirm_body">%1$d selected rules will be cleared across every app in this space. Hidden entries become visible again, locked entries are kept, and the clearing cannot be undone from here.</string>
+    <string name="v2k_danger_confirm_action">Restore %1$d</string>
+</resources>

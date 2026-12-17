@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v2b_app_icon">%1$s icon</string>
+
+    <string name="v2b_dimension_entry">Share menu</string>
+    <string name="v2b_dimension_component">Components</string>
+    <string name="v2b_panel_selection_count">Selected in this dimension: %1$d</string>
+
+    <string name="v2b_group_expand">Expand group</string>
+    <string name="v2b_group_collapse">Collapse group</string>
+
+    <string name="v2b_action_rename">Rename</string>
+
+    <string name="v2b_entry_unidentified">Unrecognised entry</string>
+    <string name="v2b_entry_empty">This app declares no controllable entries.</string>
+
+    <string name="v2b_component_kind_launcher">Home screen entries</string>
+    <string name="v2b_component_kind_tile">Quick settings tiles</string>
+    <string name="v2b_component_kind_shortcut">Shortcuts</string>
+    <string name="v2b_component_kind_widget">Widgets</string>
+    <string name="v2b_component_kind_controls">Device controls</string>
+    <string name="v2b_component_kind_authenticator">Account authenticators</string>
+    <string name="v2b_component_empty">This app has no controllable components.</string>
+
+
+    <!-- Component dimension: state, source, lock and bulk controls -->
+    <string name="v2b_component_kind_all">All components</string>
+    <string name="v2b_component_filter_all">All</string>
+    <string name="v2b_component_filter_disabled">Disabled</string>
+    <string name="v2b_component_filter_enabled">Enabled</string>
+    <string name="v2b_component_filter_locked">Locked</string>
+    <string name="v2b_component_search_hint">Search components in this app</string>
+    <string name="v2b_component_clear_filters">Clear filters</string>
+    <string name="v2b_component_source_default_enabled">Enabled by default</string>
+    <string name="v2b_component_source_default_disabled">Disabled by default</string>
+    <string name="v2b_component_source_explicit_enabled">Explicitly enabled</string>
+    <string name="v2b_component_source_disabled_unknown">Disabled · source unknown</string>
+    <string name="v2b_component_source_unknown">Unknown state</string>
+    <string name="v2b_component_blocked_protected">Protected core component</string>
+    <string name="v2b_component_blocked_read_failed">State could not be read</string>
+    <string name="v2b_component_blocked_owner_disabled">Owning app disabled</string>
+    <string name="v2b_component_lock_item">Lock component</string>
+    <string name="v2b_component_unlock_item">Unlock component</string>
+    <string name="v2b_component_locked">Locked</string>
+    <string name="v2b_component_pending_count">%1$d pending component changes</string>
+    <string name="v2b_component_pending_apply">Apply changes</string>
+    <string name="v2b_component_pending_discard">Discard</string>
+    <string name="v2b_component_batch_title">Confirm batch component changes</string>
+    <string name="v2b_component_batch_body">Stage the %1$s operation for %2$d components? %3$d entries are skipped because they are locked, unchanged or unavailable. Android does not change until you apply the pending changes.</string>
+    <string name="v2b_component_batch_action_enable">Enable</string>
+    <string name="v2b_component_batch_action_disable">Disable</string>
+    <string name="v2b_component_batch_system_warning">%1$d system apps are affected. %2$s</string>
+    <string name="v2b_component_batch_progress">Processed %1$d of %2$d components</string>
+    <string name="v2b_component_batch_stop">Stop remaining</string>
+    <string name="v2b_component_root_title">Root permission required</string>
+    <string name="v2b_component_root_ack">Got it</string>
+    <string name="v2b_component_rename_title">Rename system Quick Settings tile</string>
+    <string name="v2b_component_rename_original">Original tile name: %1$s</string>
+    <string name="v2b_component_rename_help">Overrides the name SystemUI shows for this TileService. It does not rename the app or change how the tile works. Requires an active SystemUI hook.</string>
+    <string name="v2b_component_rename_field">System tile name</string>
+    <string name="v2b_component_rename_count">%1$d/64 · Clear to restore the original</string>
+    <string name="v2b_component_rename_restore">Restore original</string>
+    <string name="v2b_component_empty_filtered">No components match the current filters.</string>
+    <string name="v2b_component_clear_search">Clear search</string>
+    <string name="v2b_dimension_text">Text</string>
+</resources>

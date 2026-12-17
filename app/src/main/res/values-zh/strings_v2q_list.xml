@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 应用列表选项菜单与应用长按操作 -->
+    <string name="v2q_list_options">选项</string>
+    <string name="v2q_list_filter_components">筛选组件</string>
+    <string name="v2q_list_pin">置顶</string>
+    <string name="v2q_list_unpin">取消置顶</string>
+</resources>

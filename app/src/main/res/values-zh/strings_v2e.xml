@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 通知管理 -->
+    <string name="v2e_title">通知管理</string>
+    <string name="v2e_subtitle">管理通知栏并撤销已发出的通知</string>
+    <string name="v2e_refresh_action">刷新通知</string>
+    <string name="v2e_refresh_failed">通知监听器未连接</string>
+    <string name="v2e_scan_failed">通知扫描失败，请刷新后重试。</string>
+
+    <!-- 监听权限与连接状态 -->
+    <string name="v2e_permission_title">需要通知使用权</string>
+    <string name="v2e_permission_body">ListCleaner 需要通知监听权限，才能列出并撤销已发出的通知以及应用通知栏规则。</string>
+    <string name="v2e_permission_action">打开通知使用权设置</string>
+    <string name="v2e_permission_failed">无法打开通知使用权设置</string>
+    <string name="v2e_disconnected_title">通知监听器未连接</string>
+    <string name="v2e_disconnected_body">请在通知使用权设置中启用 ListCleaner，然后刷新。</string>
+
+    <!-- 当前通知 -->
+    <string name="v2e_active_section">当前通知</string>
+    <string name="v2e_active_count">%1$d 条通知 · %2$d 条受保护</string>
+    <string name="v2e_active_empty">当前没有可显示的通知。</string>
+    <string name="v2e_active_empty_disconnected">连接通知监听器后才能查看当前通知。</string>
+    <string name="v2e_protected">受保护</string>
+    <string name="v2e_protected_help">通话、闹钟、服务、常驻或不可清除的通知会继续显示，且不能在此撤销。</string>
+    <string name="v2e_row_meta">类型：%1$s · 用户 %2$d</string>
+    <string name="v2e_selected_count">已选（%1$d）</string>
+    <string name="v2e_dismiss_action">撤销所选</string>
+    <string name="v2e_dismiss_result">已撤销 %1$d 条通知</string>
+    <string name="v2e_dismiss_none">没有通知被撤销。受保护或已变化的通知会被跳过。</string>
+
+    <!-- 按通知类型隐藏 -->
+    <string name="v2e_category_section">按通知类型隐藏</string>
+    <string name="v2e_category_help">在通知栏隐藏对应通知，但不会撤销它们。</string>
+    <string name="v2e_category_message">消息</string>
+    <string name="v2e_category_email">邮件</string>
+    <string name="v2e_category_call">通话</string>
+    <string name="v2e_category_alarm">闹钟</string>
+    <string name="v2e_category_service">服务</string>
+    <string name="v2e_category_progress">进度</string>
+    <string name="v2e_category_reminder">提醒</string>
+    <string name="v2e_category_event">事件</string>
+    <string name="v2e_category_social">社交</string>
+    <string name="v2e_category_transport">交通</string>
+    <string name="v2e_category_promo">促销</string>
+    <string name="v2e_category_system">系统</string>
+    <string name="v2e_category_other">其他或未分类</string>
+
+    <!-- 通知频道 -->
+    <string name="v2e_channel_section">通知频道</string>
+    <string name="v2e_channel_help">按通知频道单独隐藏或锁定。锁定后的频道会保持其隐藏状态。</string>
+    <string name="v2e_channel_hide">隐藏频道</string>
+    <string name="v2e_channel_lock">锁定频道</string>
+    <string name="v2e_channel_hide_switch">隐藏频道 %1$s %2$s</string>
+    <string name="v2e_channel_lock_switch">锁定频道 %1$s %2$s</string>
+    <string name="v2e_channel_empty">当前没有可用的频道。</string>
+
+    <!-- 通知栏应用隐藏 -->
+    <string name="v2e_app_section">在通知栏隐藏应用</string>
+    <string name="v2e_app_master_switch">启用通知栏过滤</string>
+    <string name="v2e_app_help">被隐藏的应用仍可正常打开并在其它界面显示，只在通知栏隐藏其通知。</string>
+    <string name="v2e_app_empty">当前没有可用的应用。</string>
+    <string name="v2e_app_hide_switch">在通知栏隐藏 %1$s</string>
+</resources>

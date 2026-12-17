@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 应用列表上的应用级锁定 -->
+    <string name="v2g_app_lock">锁定此应用</string>
+    <string name="v2g_app_unlock">解锁此应用</string>
+
+    <!-- 入口维度：清理方式、分类开关与锁定 -->
+    <string name="v2g_display_hide_selected">隐藏</string>
+    <string name="v2g_display_show_selected">显示</string>
+    <string name="v2g_display_show_all">显示全部</string>
+    <string name="v2g_entry_filtered_empty">当前视图下没有匹配的入口。</string>
+    <string name="v2g_entry_lock">锁定入口</string>
+    <string name="v2g_entry_unlock">解锁入口</string>
+    <string name="v2g_entry_locked">已锁定</string>
+    <string name="v2g_display_hide_hint">只列出已勾选的 %1$d 个入口</string>
+    <string name="v2g_display_show_hint">只列出未勾选的 %1$d 个入口</string>
+    <string name="v2g_display_all_hint">列出全部 %1$d 个入口</string>
+</resources>

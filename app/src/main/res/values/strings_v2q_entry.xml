@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Entry dimension: bulk action and priority rank picker -->
+    <string name="v2q_select_all">Select all</string>
+    <string name="v2q_deselect_all">Deselect all</string>
+    <string name="v2q_priority_rank_taken">Position %1$d · now: %2$s</string>
+    <string name="v2q_priority_rank_free">Position %1$d · empty</string>
+    <string name="v2q_priority_remove">Clear priority</string>
+    <string name="v2q_entry_reset_confirm">Restore every share-menu entry of this App to the system default (all shown)? Hidden entries of this App are cleared and can be undone within 8 seconds.</string>
+</resources>

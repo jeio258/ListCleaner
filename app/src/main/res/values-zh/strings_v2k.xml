@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 危险区：恢复当前空间的所有隐藏入口 -->
+    <string name="v2k_danger_restore_title">恢复所有隐藏的入口</string>
+    <string name="v2k_danger_confirm_title">恢复所有隐藏的入口？</string>
+    <string name="v2k_danger_confirm_body">将取消当前空间内全部 %1$d 条已选规则，覆盖该空间的所有应用。被隐藏的入口会重新显示，已锁定的入口保持不变，此操作无法在此撤销。</string>
+    <string name="v2k_danger_confirm_action">恢复 %1$d 条</string>
+</resources>

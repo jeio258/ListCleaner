@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 入口维度：批量操作与优先级排序选择 -->
+    <string name="v2q_select_all">全选</string>
+    <string name="v2q_deselect_all">全不选</string>
+    <string name="v2q_priority_rank_taken">第 %1$d 位 · 当前：%2$s</string>
+    <string name="v2q_priority_rank_free">第 %1$d 位 · 空</string>
+    <string name="v2q_priority_remove">取消优先级</string>
+    <string name="v2q_entry_reset_confirm">把这个应用的分享菜单项全部恢复为系统默认（全部显示）？将清除该应用已隐藏的入口，8 秒内可撤销。</string>
+</resources>

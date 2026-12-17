@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 外观 -->
+    <string name="v2d_appearance_subtitle">明暗模式、主题色、界面密度与列表显示</string>
+    <string name="v2d_appearance_list_section">列表显示</string>
+    <string name="v2d_appearance_hex_invalid">请输入 #RRGGBB 格式的颜色</string>
+    <string name="v2d_appearance_show_icons">显示应用图标</string>
+    <string name="v2d_appearance_show_packages">显示包名</string>
+
+    <!-- 多用户空间 -->
+    <string name="v2d_space_subtitle">每个 Android 用户空间独立保存规则</string>
+    <string name="v2d_space_current">当前</string>
+    <string name="v2d_space_scan_local">本机空间：无需远程扫描</string>
+    <string name="v2d_space_scan_loading">正在扫描该空间的应用程序</string>
+    <string name="v2d_space_scan_ready">该空间的应用程序已就绪</string>
+
+    <!-- 备份与恢复 -->
+    <string name="v2d_backup_subtitle">跨 Android 用户空间导出或恢复规则</string>
+    <string name="v2d_backup_export_section">导出备份</string>
+    <string name="v2d_backup_inspection_summary">备份版本 %1$d · %2$d 个来源空间</string>
+    <string name="v2d_backup_target_selected">目标：%1$s</string>
+    <string name="v2d_backup_export_action">选择空间并导出</string>
+    <string name="v2d_backup_import_section">从 JSON 恢复</string>
+    <string name="v2d_backup_import_action">选择备份文件</string>
+    <string name="v2d_backup_undo_available">可撤销本次恢复，把所有空间恢复到恢复前的规则。</string>
+    <string name="v2d_backup_mapping_invalid">每个目标空间只能选择一次</string>
+    <string name="v2d_backup_busy">正在处理…</string>
+
+    <!-- 关于 -->
+    <string name="v2d_about_subtitle">版本与项目链接</string>
+    <string name="v2d_about_developer_name">yagay</string>
+</resources>

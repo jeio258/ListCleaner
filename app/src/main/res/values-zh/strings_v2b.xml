@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v2b_app_icon">%1$s 图标</string>
+
+    <string name="v2b_dimension_entry">分享菜单</string>
+    <string name="v2b_dimension_component">组件</string>
+    <string name="v2b_panel_selection_count">本维度已选 %1$d 条</string>
+
+    <string name="v2b_group_expand">展开分组</string>
+    <string name="v2b_group_collapse">收起分组</string>
+
+    <string name="v2b_action_rename">命名</string>
+
+    <string name="v2b_entry_unidentified">未识别入口</string>
+    <string name="v2b_entry_empty">该应用没有可管理的入口。</string>
+
+    <string name="v2b_component_kind_launcher">桌面入口</string>
+    <string name="v2b_component_kind_tile">磁贴</string>
+    <string name="v2b_component_kind_shortcut">快捷方式</string>
+    <string name="v2b_component_kind_widget">小组件</string>
+    <string name="v2b_component_kind_controls">设备控制</string>
+    <string name="v2b_component_kind_authenticator">账户认证</string>
+    <string name="v2b_component_empty">该应用没有可管理的组件。</string>
+
+
+    <!-- 组件维度：状态、来源、锁定与批量控件 -->
+    <string name="v2b_component_kind_all">全部组件</string>
+    <string name="v2b_component_filter_all">全部</string>
+    <string name="v2b_component_filter_disabled">已禁用</string>
+    <string name="v2b_component_filter_enabled">已启用</string>
+    <string name="v2b_component_filter_locked">已锁定</string>
+    <string name="v2b_component_search_hint">搜索该应用的组件</string>
+    <string name="v2b_component_clear_filters">清除筛选条件</string>
+    <string name="v2b_component_source_default_enabled">默认启用</string>
+    <string name="v2b_component_source_default_disabled">默认关闭</string>
+    <string name="v2b_component_source_explicit_enabled">明确启用</string>
+    <string name="v2b_component_source_disabled_unknown">已禁用 · 来源未知</string>
+    <string name="v2b_component_source_unknown">状态未知</string>
+    <string name="v2b_component_blocked_protected">受保护的核心组件</string>
+    <string name="v2b_component_blocked_read_failed">状态读取失败</string>
+    <string name="v2b_component_blocked_owner_disabled">所属应用已停用</string>
+    <string name="v2b_component_lock_item">锁定组件</string>
+    <string name="v2b_component_unlock_item">解锁组件</string>
+    <string name="v2b_component_locked">已锁定</string>
+    <string name="v2b_component_pending_count">待应用组件变更 %1$d 项</string>
+    <string name="v2b_component_pending_apply">应用更改</string>
+    <string name="v2b_component_pending_discard">放弃</string>
+    <string name="v2b_component_batch_title">确认批量组件变更</string>
+    <string name="v2b_component_batch_body">确认将 %2$d 个组件的“%1$s”操作加入待应用列表？将跳过 %3$d 项（锁定、无需变更或不可用）。此处不立即修改 Android 状态，需在底部确认应用更改。</string>
+    <string name="v2b_component_batch_action_enable">启用</string>
+    <string name="v2b_component_batch_action_disable">禁用</string>
+    <string name="v2b_component_batch_system_warning">涉及 %1$d 个系统应用。%2$s</string>
+    <string name="v2b_component_batch_progress">已处理 %1$d / %2$d 个组件</string>
+    <string name="v2b_component_batch_stop">停止后续操作</string>
+    <string name="v2b_component_root_title">需要 Root 权限</string>
+    <string name="v2b_component_root_ack">我知道了</string>
+    <string name="v2b_component_rename_title">重命名系统磁贴</string>
+    <string name="v2b_component_rename_original">磁贴原名：%1$s</string>
+    <string name="v2b_component_rename_help">仅覆盖 SystemUI 显示该 TileService 的名称，不会重命名应用，也不会改变磁贴的行为。需要 SystemUI Hook 处于激活状态。</string>
+    <string name="v2b_component_rename_field">系统磁贴名称</string>
+    <string name="v2b_component_rename_count">%1$d/64 · 清空可恢复原名</string>
+    <string name="v2b_component_rename_restore">恢复原名</string>
+    <string name="v2b_component_empty_filtered">当前筛选条件下没有匹配的组件。</string>
+    <string name="v2b_component_clear_search">清除搜索</string>
+    <string name="v2b_dimension_text">文本处理</string>
+</resources>

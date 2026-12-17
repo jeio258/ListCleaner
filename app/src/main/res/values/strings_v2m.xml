@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v2m_copy_summary">Copy diagnostic summary</string>
+    <string name="v2m_copy_summary_done">Summary copied to clipboard</string>
+    <string name="v2m_copy_summary_failed">Could not copy the summary</string>
+
+    <string name="v2_error_title_partial">Some Apps could not be scanned</string>
+
+    <string name="v2m_version_unknown">Module version unknown, hook compatibility %1$d</string>
+
+    <string name="v2o_group_count">%1$d items</string>
+
+    <string name="v2e_category_expand">Notification types</string>
+
+
+    <string name="v2f_scope_granted_expand">Granted packages</string>
+    <string name="v2f_scope_recommended_expand">Recommended packages</string>
+
+    <string name="v2b_entry_title_qualified">%1$s · %2$s</string>
+
+    <string name="v2m_rom_section">This device</string>
+    <string name="v2m_rom_miui_title">MIUI / HyperOS detected</string>
+    <string name="v2m_rom_miui_detail">The launcher resolves some entries through a null activity at boot; the module tolerates it, but a launcher crash right after reboot can still come from that path.</string>
+    <string name="v2m_rom_oplus_title">ColorOS family detected</string>
+    <string name="v2m_rom_oplus_detail">The downloaded-apps settings page sits behind a private fragment, so the module launches it with a dedicated root command instead of the public route.</string>
+</resources>

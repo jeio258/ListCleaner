@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Priority order -->
+    <string name="v2h_priority_conflict_title">Order not applied</string>
+    <string name="v2h_priority_conflict_body">The saved order was changed elsewhere, so your changes still wait in the editor. Reload the latest order and try again.</string>
+    <string name="v2h_priority_conflict_reload">Reload</string>
+
+    <!-- Diagnostics -->
+    <string name="v2h_diagnostic_technical">Show technical details</string>
+    <string name="v2h_diagnostic_technical_help">Version details and runtime counters</string>
+    <string name="v2h_diagnostic_file_section">Preview final open method</string>
+    <string name="v2h_diagnostic_file_help">Choose an actual file to see how this device will finally open it.</string>
+    <string name="v2h_diagnostic_inspect_file">Choose a file to inspect</string>
+    <string name="v2h_diagnostic_file_checking">Inspecting…</string>
+</resources>

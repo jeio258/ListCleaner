@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App list options menu and per-app long-press actions -->
+    <string name="v2q_list_options">Options</string>
+    <string name="v2q_list_filter_components">Filter components</string>
+    <string name="v2q_list_pin">Pin to top</string>
+    <string name="v2q_list_unpin">Unpin from top</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Scaffold: top bar, drawer entry point, module state -->
+    <string name="v2_open_drawer">Open navigation drawer</string>
+    <string name="v2_module_health_ok">Module active</string>
+    <string name="v2_module_health_warn">Module needs attention</string>
+    <string name="v2_module_health_down">Module not active</string>
+
+    <!-- Cross-app pending changes bar -->
+    <string name="v2_pending_count">%1$d changes pending</string>
+    <string name="v2_pending_apply">Apply</string>
+    <string name="v2_pending_discard">Discard</string>
+
+    <!-- App list -->
+    <string name="v2_app_list_refreshing">Refreshing</string>
+    <string name="v2_app_list_count">%1$d shown</string>
+    <string name="v2_search_placeholder">Filter apps or package names</string>
+
+    <!-- App card -->
+    <string name="v2_app_card_stats">%1$d rules · %2$d semantic groups</string>
+    <string name="v2_app_card_hidden">%1$d hidden</string>
+    <string name="v2_app_card_locked">Locked</string>
+    <string name="v2_app_card_open">Open %1$s</string>
+
+    <!-- Filter -->
+    <string name="v2_filter_all">All</string>
+    <string name="v2_filter_hidden">Hidden</string>
+    <string name="v2_filter_visible">Visible</string>
+
+    <!-- App-level multi-select -->
+
+    <!-- List states -->
+    <string name="v2_error_title">Apps could not be listed</string>
+    <string name="v2_retry">Retry</string>
+    <string name="v2_loading_title">Scanning</string>
+    <string name="v2_loading_body">Entries and components are read from system declarations. Nothing is changed.</string>
+    <string name="v2_empty_title">No apps to manage yet</string>
+    <string name="v2_empty_body">Scan once to list declared entries and components. Scanning only reads declarations.</string>
+    <string name="v2_empty_action">Start scan</string>
+    <string name="v2_no_match_title">No app matches</string>
+    <string name="v2_no_match_body">Clear the search or switch the filter to see every app.</string>
+    <string name="v2_no_match_clear">Clear search and filter</string>
+    <string name="v2_space_default">Current space</string>
+    <string name="v2_apply_pending">Apply %1$d</string>
+    <string name="v2_undo_applied">Applied %1$d rule changes</string>
+</resources>

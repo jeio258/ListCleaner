@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 脚手架：顶栏、抽屉入口、模块状态 -->
+    <string name="v2_open_drawer">打开导航抽屉</string>
+    <string name="v2_module_health_ok">模块已生效</string>
+    <string name="v2_module_health_warn">模块状态需要处理</string>
+    <string name="v2_module_health_down">模块未生效</string>
+
+    <!-- 跨应用待应用条 -->
+    <string name="v2_pending_count">%1$d 项待应用</string>
+    <string name="v2_pending_apply">应用</string>
+    <string name="v2_pending_discard">放弃</string>
+
+    <!-- 应用列表 -->
+    <string name="v2_app_list_refreshing">正在刷新</string>
+    <string name="v2_app_list_count">显示 %1$d 个</string>
+    <string name="v2_search_placeholder">筛选应用或包名</string>
+
+    <!-- 应用卡片 -->
+    <string name="v2_app_card_stats">%1$d 条规则 · %2$d 个语义组</string>
+    <string name="v2_app_card_hidden">%1$d 条已隐藏</string>
+    <string name="v2_app_card_locked">已锁定</string>
+    <string name="v2_app_card_open">打开 %1$s</string>
+
+    <!-- 筛选 -->
+    <string name="v2_filter_all">全部</string>
+    <string name="v2_filter_hidden">已隐藏</string>
+    <string name="v2_filter_visible">未隐藏</string>
+
+    <!-- 应用级多选 -->
+
+    <!-- 列表状态 -->
+    <string name="v2_error_title">无法列出应用</string>
+    <string name="v2_retry">重试</string>
+    <string name="v2_loading_title">正在扫描</string>
+    <string name="v2_loading_body">入口与组件来自系统声明，扫描只读取声明，不改动任何系统状态。</string>
+    <string name="v2_empty_title">还没有可管理的应用</string>
+    <string name="v2_empty_body">入口与组件需要先扫描一次才能列出。扫描只读取声明，不改动任何系统状态。</string>
+    <string name="v2_empty_action">开始扫描</string>
+    <string name="v2_no_match_title">没有匹配的应用</string>
+    <string name="v2_no_match_body">清空搜索或切换筛选条件即可看到全部应用。</string>
+    <string name="v2_no_match_clear">清空搜索与筛选</string>
+    <string name="v2_space_default">当前空间</string>
+    <string name="v2_apply_pending">应用 %1$d 项</string>
+    <string name="v2_undo_applied">已应用 %1$d 条规则更改</string>
+</resources>

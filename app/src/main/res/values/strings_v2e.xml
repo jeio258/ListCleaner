@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification management -->
+    <string name="v2e_title">Notifications</string>
+    <string name="v2e_subtitle">Rule the shade and clear posted notifications</string>
+    <string name="v2e_refresh_action">Refresh notifications</string>
+    <string name="v2e_refresh_failed">The notification listener is not connected</string>
+    <string name="v2e_scan_failed">The notification scan failed. Refresh and try again.</string>
+
+    <!-- Listener permission and connection state -->
+    <string name="v2e_permission_title">Notification access needed</string>
+    <string name="v2e_permission_body">ListCleaner needs notification listener access to list and dismiss posted notifications and to apply shade rules.</string>
+    <string name="v2e_permission_action">Open notification access settings</string>
+    <string name="v2e_permission_failed">Could not open notification access settings</string>
+    <string name="v2e_disconnected_title">Notification listener not connected</string>
+    <string name="v2e_disconnected_body">Enable ListCleaner in notification access settings, then refresh.</string>
+
+    <!-- Posted notifications -->
+    <string name="v2e_active_section">Posted notifications</string>
+    <string name="v2e_active_count">%1$d notifications · %2$d protected</string>
+    <string name="v2e_active_empty">No posted notification to show.</string>
+    <string name="v2e_active_empty_disconnected">Connect the notification listener to see posted notifications.</string>
+    <string name="v2e_protected">Protected</string>
+    <string name="v2e_protected_help">Calls, alarms, services, ongoing or non-dismissible notifications stay visible and cannot be dismissed here.</string>
+    <string name="v2e_row_meta">Type: %1$s · user %2$d</string>
+    <string name="v2e_selected_count">Selected (%1$d)</string>
+    <string name="v2e_dismiss_action">Dismiss selected</string>
+    <string name="v2e_dismiss_result">Dismissed %1$d notifications</string>
+    <string name="v2e_dismiss_none">Nothing was dismissed. Protected or changed notifications are skipped.</string>
+
+    <!-- Hide by notification type -->
+    <string name="v2e_category_section">Hide by notification type</string>
+    <string name="v2e_category_help">Hides matching notifications in the shade without dismissing them.</string>
+    <string name="v2e_category_message">Messages</string>
+    <string name="v2e_category_email">Email</string>
+    <string name="v2e_category_call">Calls</string>
+    <string name="v2e_category_alarm">Alarms</string>
+    <string name="v2e_category_service">Services</string>
+    <string name="v2e_category_progress">Progress</string>
+    <string name="v2e_category_reminder">Reminders</string>
+    <string name="v2e_category_event">Events</string>
+    <string name="v2e_category_social">Social</string>
+    <string name="v2e_category_transport">Transport</string>
+    <string name="v2e_category_promo">Promotions</string>
+    <string name="v2e_category_system">System</string>
+    <string name="v2e_category_other">Other / unspecified</string>
+
+    <!-- Channels -->
+    <string name="v2e_channel_section">Channels</string>
+    <string name="v2e_channel_help">Hide or lock individual notification channels. A locked channel keeps its hidden state.</string>
+    <string name="v2e_channel_hide">Hide channel</string>
+    <string name="v2e_channel_lock">Lock channel</string>
+    <string name="v2e_channel_hide_switch">Hide channel %1$s %2$s</string>
+    <string name="v2e_channel_lock_switch">Lock channel %1$s %2$s</string>
+    <string name="v2e_channel_empty">No channel is available yet.</string>
+
+    <!-- Apps in the notification shade -->
+    <string name="v2e_app_section">Hide apps in the shade</string>
+    <string name="v2e_app_master_switch">Filter the notification shade</string>
+    <string name="v2e_app_help">Hidden apps stay launchable and visible elsewhere; only the shade hides their notifications.</string>
+    <string name="v2e_app_empty">No app is available yet.</string>
+    <string name="v2e_app_hide_switch">Hide %1$s in the notification shade</string>
+</resources>

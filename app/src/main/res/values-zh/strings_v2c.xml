@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 全局抽屉 -->
+    <string name="v2c_drawer_current_space">当前用户空间</string>
+    <string name="v2c_drawer_space_hint">切换后整棵树的数据源随之改变。</string>
+    <string name="v2c_drawer_footer">规则、优先级顺序和组件状态均保存在本机。分享诊断包前请检查其中的隐私内容。</string>
+    <string name="v2c_drawer_item_priority_title">优先级排序</string>
+    <string name="v2c_drawer_item_priority_desc">查看并快速调整已配置优先级的 App。新优先级请在应用面板中长按入口设置。</string>
+    <string name="v2c_drawer_item_spaces_title">多用户空间</string>
+    <string name="v2c_drawer_item_spaces_desc">切换 Android 用户与工作空间，每个空间独立保存规则。</string>
+    <string name="v2c_drawer_item_backup_title">备份与恢复</string>
+    <string name="v2c_drawer_item_backup_desc">将规则、优先级顺序和组件状态导出为 JSON，或从中恢复。</string>
+    <string name="v2c_drawer_item_appearance_title">外观</string>
+    <string name="v2c_drawer_item_appearance_desc">明暗模式、主题色、界面密度与图标大小。</string>
+    <string name="v2c_drawer_item_diagnostic_title">诊断</string>
+    <string name="v2c_drawer_item_diagnostic_desc">模块状态、运行计数、日志录制与诊断包导出。</string>
+    <string name="v2c_drawer_item_about_title">关于</string>
+    <string name="v2c_drawer_item_about_desc">版本、许可与项目链接。</string>
+
+    <!-- 优先级排序 -->
+    <string name="v2c_priority_title">优先级排序</string>
+    <string name="v2c_priority_subtitle">查看并快速调整已配置的优先级。新优先级请在应用面板中长按入口设置。</string>
+    <string name="v2c_priority_selected_header">已配置 App（%1$d）</string>
+    <string name="v2c_priority_rank">第 %1$d 位</string>
+    <string name="v2c_priority_empty">当前分类还没有已配置优先级的 App。在应用面板里长按入口即可设置。</string>
+    <string name="v2c_priority_remove">移除</string>
+    <string name="v2c_priority_move_up">上移</string>
+    <string name="v2c_priority_move_down">下移</string>
+
+    <!-- 诊断 -->
+    <string name="v2c_diagnostic_title">诊断</string>
+    <string name="v2c_diagnostic_subtitle">模块状态与运行计数</string>
+    <string name="v2c_diagnostic_module_section">模块状态</string>
+    <string name="v2c_diagnostic_injected">LSPosed 已注入</string>
+    <string name="v2c_diagnostic_not_injected">LSPosed 未注入</string>
+    <string name="v2c_diagnostic_version_match">版本匹配</string>
+    <string name="v2c_diagnostic_version_mismatch">版本不匹配</string>
+    <string name="v2c_diagnostic_version_detail">模块 %1$d，hook 兼容版本 %2$d</string>
+    <string name="v2c_diagnostic_confirmed">system_server 已确认当前配置</string>
+    <string name="v2c_diagnostic_unconfirmed_title">system_server 尚未确认当前配置</string>
+    <string name="v2c_diagnostic_unconfirmed_body">规则可能还没有生效。请重启设备，或在 LSPosed 中确认已勾选系统框架作用域。</string>
+    <string name="v2c_diagnostic_metrics_section">运行指标</string>
+    <string name="v2c_diagnostic_query_hits">Intent 查询 Hook 次数</string>
+    <string name="v2c_diagnostic_visibility_hits">应用可见性过滤次数</string>
+    <string name="v2c_diagnostic_order_hits">排序改写次数</string>
+    <string name="v2c_diagnostic_metrics_note">排序以及部分选择器入口运行在独立的 Resolver/Chooser 进程，因此计数为 0 不能单独判定规则失效。</string>
+    <string name="v2c_diagnostic_actions_section">操作</string>
+    <string name="v2c_diagnostic_mode">诊断模式</string>
+    <string name="v2c_diagnostic_mode_help">开启后记录查询分类、规则与跳过原因，并通过限流控制诊断规模。</string>
+    <string name="v2c_diagnostic_recording">多空间日志录制</string>
+    <string name="v2c_diagnostic_recording_idle">录制所有 Android 用户的日志，用于排查跨空间问题。</string>
+    <string name="v2c_diagnostic_recording_active">录制中，返回后仍会继续；再次点击可停止。</string>
+    <string name="v2c_diagnostic_recording_export">录制文件将包含在完整诊断包中。</string>
+    <string name="v2c_diagnostic_export_summary">导出简要诊断包</string>
+    <string name="v2c_diagnostic_export_full">导出完整诊断包</string>
+    <string name="v2c_diagnostic_export_full_warning">完整诊断包包含未脱敏的规则、目标、进程信息和日志，共享前请自行检查。</string>
+    <string name="v2c_diagnostic_refresh">刷新运行状态</string>
+
+    <!-- 影响预览与撤销 -->
+    <string name="v2c_impact_title">将影响 %1$d 个 App 的 %2$d 条规则</string>
+    <string name="v2c_impact_undo_hint">应用后 8 秒内可撤销。</string>
+    <string name="v2c_impact_item_count">%1$d 条规则</string>
+    <string name="v2c_impact_confirm">确认应用 %1$d 条</string>
+    <string name="v2c_impact_cancel">返回调整</string>
+    <string name="v2c_undo">撤销</string>
+
+    <!-- 搜索 -->
+    <string name="v2c_drawer_item_scope_title">LSPosed 作用域</string>
+    <string name="v2c_drawer_item_scope_desc">已授权、缺失与运行中目标</string>
+    <string name="v2c_drawer_item_notifications_title">通知管理</string>
+    <string name="v2c_drawer_item_notifications_desc">频道、类别与当前通知</string>
+    <string name="v2c_drawer_item_settings_title">扫描与列表设置</string>
+    <string name="v2d_settings_subtitle">扫描策略与列表默认视图</string>
+</resources>

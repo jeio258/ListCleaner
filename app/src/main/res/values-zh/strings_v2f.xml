@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v2f_scope_title">LSPosed 作用域</string>
+    <string name="v2f_scope_subtitle">查看已授权宿主、缺失作用域与运行目标</string>
+
+    <string name="v2f_scope_granted_section">已授权作用域</string>
+    <string name="v2f_scope_grant_unknown">暂未读取到授权结果。</string>
+    <string name="v2f_scope_none_granted">尚未授权任何作用域。</string>
+    <string name="v2f_scope_partial_warning">部分授权：仍有 %1$d 项推荐作用域未授权，模块仍可能正常工作。</string>
+
+    <string name="v2f_scope_recommended_section">推荐作用域</string>
+    <string name="v2f_scope_no_recommended_host">未确认可自动申请的宿主。可能已有默认处理应用，或系统采用其他选择器实现。</string>
+    <string name="v2f_scope_all_granted">推荐作用域已全部授权。</string>
+    <string name="v2f_scope_missing_section">缺失作用域</string>
+    <string name="v2f_scope_missing_hint">还有 %1$d 项推荐作用域未授权，可在 LSPosed 中申请或手动勾选。</string>
+    <string name="v2f_scope_missing_unknown">尚未读取到授权结果，暂时无法计算缺失作用域。</string>
+    <string name="v2f_scope_manual_host_warning">未确认兼容的宿主 %1$s（进程 %2$s）：不会自动申请。请在 LSPosed 中手动核查，不建议扩大到所有系统应用。</string>
+    <string name="v2f_scope_android_system_note">android 用于框架选择器界面兜底，system 用于系统服务全局查询过滤，两者不能互相替代。</string>
+
+    <string name="v2f_scope_running_section">运行目标</string>
+    <string name="v2f_scope_no_running_targets">未读取到运行目标，不代表作用域一定错误。</string>
+    <string name="v2f_scope_target_compatible">运行中 · 兼容</string>
+    <string name="v2f_scope_target_outdated">需要重启 · 已加载的钩子不在兼容区间</string>
+    <string name="v2f_scope_target_reloading">正在重载</string>
+    <string name="v2f_scope_target_failed">加载或重载失败</string>
+    <string name="v2f_scope_target_unknown">未上报状态</string>
+    <string name="v2f_scope_target_details">%1$s · 版本码 %2$d</string>
+
+    <string name="v2f_scope_warnings_section">检测警告</string>
+
+    <string name="v2f_scope_actions_section">作用域操作</string>
+    <string name="v2f_scope_recheck">重新检测</string>
+    <string name="v2f_scope_request_missing">申请缺失作用域（%1$d）</string>
+    <string name="v2f_scope_requesting">正在申请授权…</string>
+    <string name="v2f_scope_not_connected">未连接 LSPosed，请先启用模块</string>
+    <string name="v2f_scope_scope_unknown">暂未读取到授权结果</string>
+    <string name="v2f_scope_no_recommended">无自动推荐作用域</string>
+    <string name="v2f_scope_recommended_granted">推荐作用域已授权</string>
+    <string name="v2f_scope_requesting_hint">正在等待 LSPosed 确认申请的作用域，授权完成后页面会自动刷新。</string>
+    <string name="v2f_scope_request_failed">作用域申请未完成，请在 LSPosed 中核对后重试。</string>
+</resources>

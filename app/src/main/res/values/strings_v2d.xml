@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Appearance -->
+    <string name="v2d_appearance_subtitle">Colour mode, accent, density and list display</string>
+    <string name="v2d_appearance_list_section">List display</string>
+    <string name="v2d_appearance_hex_invalid">Enter a colour in #RRGGBB format</string>
+    <string name="v2d_appearance_show_icons">Show app icons</string>
+    <string name="v2d_appearance_show_packages">Show package names</string>
+
+    <!-- User spaces -->
+    <string name="v2d_space_subtitle">Each Android user keeps its own rules</string>
+    <string name="v2d_space_current">Current</string>
+    <string name="v2d_space_scan_local">Local space: no remote scan needed</string>
+    <string name="v2d_space_scan_loading">Scanning applications in this space</string>
+    <string name="v2d_space_scan_ready">Applications in this space are verified</string>
+
+    <!-- Backup and restore -->
+    <string name="v2d_backup_subtitle">Export or restore rules across Android users</string>
+    <string name="v2d_backup_export_section">Export backup</string>
+    <string name="v2d_backup_inspection_summary">Backup version %1$d · %2$d source spaces</string>
+    <string name="v2d_backup_target_selected">Target: %1$s</string>
+    <string name="v2d_backup_export_action">Choose spaces and export</string>
+    <string name="v2d_backup_import_section">Restore from JSON</string>
+    <string name="v2d_backup_import_action">Choose a backup file</string>
+    <string name="v2d_backup_undo_available">Undo the restore to return every space to its previous rules.</string>
+    <string name="v2d_backup_mapping_invalid">Each target space can only be chosen once</string>
+    <string name="v2d_backup_busy">Working…</string>
+
+    <!-- About -->
+    <string name="v2d_about_subtitle">Version and project links</string>
+    <string name="v2d_about_developer_name">yagay</string>
+</resources>

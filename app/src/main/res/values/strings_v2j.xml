@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Search history -->
+
+    <!-- System page test from the entry dimension -->
+    <string name="v2j_system_test_title">Test the real system page</string>
+    <string name="v2j_system_test_help">Opens the actual Android page for one entry kind, then reads back what this device returned.</string>
+    <string name="v2j_system_test_action">Open system page · %1$s</string>
+    <string name="v2j_system_test_running">Waiting for the system page to return…</string>
+    <string name="v2j_system_test_result">%1$s · %2$d items · %3$s</string>
+    <string name="v2j_system_test_failed">Could not read the result: %1$s</string>
+    <string name="v2j_system_test_unsupported">Android exposes no public list for this kind</string>
+</resources>

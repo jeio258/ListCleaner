@@ -3,12 +3,7 @@ package com.yagay.ListCleaner.ui
 import android.app.Application
 import android.net.Uri
 import android.util.Log
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.yagay.ListCleaner.ListCleanerApp
@@ -17,20 +12,16 @@ import com.yagay.ListCleaner.RuntimeStatus
 import com.yagay.ListCleaner.data.CleanupKind
 import com.yagay.ListCleaner.data.RootComponent
 import com.yagay.ListCleaner.data.RuleRepository
-import com.yagay.ListCleaner.domain.AppTypeFilter
-import com.yagay.ListCleaner.domain.BrowserLinkConfig
 import com.yagay.ListCleaner.domain.ComponentCandidate
 import com.yagay.ListCleaner.domain.ComponentRule
-import com.yagay.ListCleaner.domain.CustomOpenDefinition
 import com.yagay.ListCleaner.domain.DisplayMode
+import com.yagay.ListCleaner.domain.DirectShareTypeConfig
 import com.yagay.ListCleaner.domain.IntentKind
 import com.yagay.ListCleaner.domain.OpenPreset
-import com.yagay.ListCleaner.domain.DirectShareType
-import com.yagay.ListCleaner.domain.DirectShareTypeConfig
 import com.yagay.ListCleaner.domain.OpenTypeConfig
 import com.yagay.ListCleaner.domain.PriorityConfig
 import com.yagay.ListCleaner.domain.matchesOpenPreset
-import com.yagay.ListCleaner.domain.normalizeBrowserHost
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,21 +33,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-enum class Destination(val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    RULES(Icons.AutoMirrored.Rounded.List),
-    PRIORITY(Icons.AutoMirrored.Rounded.Sort),
-    TILES(Icons.Rounded.GridView),
-    SURFACES(Icons.Rounded.Tune),
-    SETTINGS(Icons.Rounded.Settings)
-}
-
-enum class UiFilter {
-    ALL,
-    HIDE_SELECTED,
-    SHOW_SELECTED,
-    LOCKED
-}
 
 data class MainState(
     val module: ModuleStatus = ModuleStatus(),
@@ -71,17 +47,13 @@ data class MainState(
     val disabledEntryKinds: Set<com.yagay.ListCleaner.domain.IntentKind> = emptySet(),
     val filter: IntentKind? = null,
     val query: String = "",
-    val uiFilter: UiFilter = UiFilter.ALL,
     val diagnosticMode: Boolean = false,
     val priorities: PriorityConfig = PriorityConfig(),
     val openTypes: OpenTypeConfig = OpenTypeConfig(),
     val openTypesExplicit: OpenTypeConfig = OpenTypeConfig(),
     val directShareTypes: DirectShareTypeConfig = DirectShareTypeConfig(),
-    val browserLinks: BrowserLinkConfig = BrowserLinkConfig(),
-    val browserAvailableHosts: Set<String> = emptySet(),
     val hiddenFromApps: Set<String> = emptySet(),
     val groups: List<AppGroup> = emptyList(),
-    val destination: Destination = Destination.RULES,
     val expandedAppKey: String? = null,
     val runtime: RuntimeStatus = RuntimeStatus()
 )
@@ -92,36 +64,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val selectedSpace = app.spaces.selected
     val spaceScanState = app.spaces.scanState
     private val installedPackages = app.spaces.installedPackages
-    val surfaceInstalledPackages = app.spaces.installedPackages
-
-    /**
-     * Entry Cleanup and Entry Priority are two views of the same app catalog.
-     * Keep their application-type filter in a single ViewModel-owned flow even
-     * when "remember filters" is disabled. Root components remain independent.
-     */
-    private val mutableEntryAppTypeFilter =
-        MutableStateFlow(UiPreferencesStore.initialAppType(app, "rules"))
-    val entryAppTypeFilter: StateFlow<AppTypeFilter> = mutableEntryAppTypeFilter
-
-    fun setEntryAppTypeFilter(filter: AppTypeFilter) {
-        if (mutableEntryAppTypeFilter.value == filter) return
-        mutableEntryAppTypeFilter.value = filter
-        UiPreferencesStore.rememberAppType(app, filter, "rules")
-    }
 
     fun selectSpace(userId: Int) {
         if (rootComponents.busy.value || !app.spaces.select(userId)) return
+        val switched = adoptSpace(userId)
+        viewModelScope.launch {
+            completeSpaceSelection(userId, confirmRuntime = switched, forceCatalog = true)
+        }
+    }
+
+    /**
+     * Synchronous half of a space selection: every editor and lock store must already point at
+     * the new space before the next user input can issue a space-checked write.
+     */
+    private fun adoptSpace(userId: Int): Boolean {
+        val switched = app.rules.activeUser.value != userId
         candidateController.clearForSpaceChange()
         app.rules.switchSpace(userId)
         bulkLocks.notifySpaceChanged()
         rootComponents.switchSpace(userId)
-        setQuery("")
+        // The previous space's search must not leak into the new one.
+        closeSearchInput()
         setFilter(null)
-        viewModelScope.launch {
-            app.spaces.refreshInstalledPackages(userId)
-            app.synchronize()
-            refresh(forceCatalog = true)
-        }
+        return switched
+    }
+
+    /**
+     * Asynchronous half of a space selection. Only a real switch waits for an immediate runtime
+     * confirmation, and only when a session can receive it; the debounced revision sync that the
+     * switch already scheduled then hits the fast return. The startup selection never forces a
+     * full catalog rescan and never synchronizes before a session exists.
+     */
+    private suspend fun completeSpaceSelection(
+        userId: Int,
+        confirmRuntime: Boolean,
+        forceCatalog: Boolean,
+    ) {
+        app.spaces.refreshInstalledPackages(userId)
+        if (confirmRuntime && app.currentSession() != null) app.synchronize()
+        refresh(forceCatalog = forceCatalog)
     }
 
     private val bulkLocks = BulkLockStore(app)
@@ -132,7 +113,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         rules = app.rules,
         bulkLocks = bulkLocks,
         canEdit = ::canEdit,
-        ensureBrowserHostConfigured = ::ensureBrowserHostConfigured,
     )
     private val diagnostics by lazy(LazyThreadSafetyMode.NONE) {
         DiagnosticController(
@@ -152,8 +132,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val componentRootNotice = rootComponents.rootNotice
     val bulkLockRevision: StateFlow<Long> = bulkLocks.revision
 
-    val updating: StateFlow<Boolean> = moduleRuntime.updating
-    val updateMessage: StateFlow<String?> = moduleRuntime.updateMessage
 
     val fileCheckStatus: StateFlow<String?> get() = diagnostics.fileCheckStatus
     val checkingFile: StateFlow<Boolean> get() = diagnostics.checkingFile
@@ -164,15 +142,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshComponents() = rootComponents.refresh()
     fun lastScanDetails(): String = app.catalog.lastReport.takeLast(8_000)
 
-    fun refreshAllCategories() {
-        refresh(forceCatalog = true, manualProactive = true)
-        rootComponents.refresh()
-    }
-
     fun ensureComponentsFresh() = rootComponents.refreshIfStale()
-    fun changeComponent(target: RootComponent, enable: Boolean) = rootComponents.change(target, enable)
-    fun changeComponents(targets: List<RootComponent>, enable: Boolean) = rootComponents.change(targets, enable)
-    fun invertComponents(targets: List<RootComponent>) = rootComponents.invert(targets)
     fun inspectFile(uri: Uri) = diagnostics.inspectFile(uri)
     fun exportDiagnostics(uri: Uri) = diagnostics.exportDiagnostics(uri)
     fun clearExportMessage() = diagnostics.clearExportMessage()
@@ -187,28 +157,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     internal fun isComponentBulkProtected(kind: CleanupKind?, item: RootComponent): Boolean =
         componentScopes(kind, item).any { scope ->
             bulkLocks.isProtected(scope, componentBulkLockAppId(item), item.id)
-        }
-
-    internal fun componentBulkLockState(
-        kind: CleanupKind?,
-        appId: String,
-        items: Collection<RootComponent>
-    ): BulkLockState {
-        val distinct = items.distinctBy { it.id }
-        if (distinct.isEmpty()) return BulkLockState.NONE
-        val protectedCount = distinct.count { item ->
-            componentScopes(kind, item).any { scope -> bulkLocks.isProtected(scope, appId, item.id) }
-        }
-        return when {
-            protectedCount == 0 -> BulkLockState.NONE
-            protectedCount == distinct.size -> BulkLockState.FULL
-            else -> BulkLockState.PARTIAL
-        }
-    }
-
-    internal fun isComponentAppLockedForItem(kind: CleanupKind?, item: RootComponent): Boolean =
-        componentScopes(kind, item).any { scope ->
-            bulkLocks.isAppLocked(scope, componentBulkLockAppId(item))
         }
 
     internal fun setComponentAppLocked(
@@ -242,23 +190,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         bulkLocks.setItemLocked(componentBulkLockScope(item.kind), item.id, locked)
     }
 
-    fun changeComponentsBulk(kind: CleanupKind?, targets: List<RootComponent>, enable: Boolean) {
-        val editable = targets.filterNot { isComponentBulkProtected(kind, it) }
-        if (editable.isNotEmpty()) rootComponents.change(editable, enable)
-    }
-
     fun changeComponentsDesired(kind: CleanupKind?, desired: Map<RootComponent, Boolean>) {
         val editable = desired.filter { (item, _) -> !isComponentBulkProtected(kind, item) }
         if (editable.isNotEmpty()) rootComponents.changeDesired(editable)
     }
 
-    fun invertComponentsBulk(kind: CleanupKind?, targets: List<RootComponent>) {
-        val editable = targets.filterNot { isComponentBulkProtected(kind, it) }
-        if (editable.isNotEmpty()) rootComponents.invert(editable)
-    }
-
     private val candidates = candidateController.candidates
-    private val discoveredBrowserHosts = candidateController.browserHosts
     private val loading = candidateController.loading
     private val error = candidateController.error
 
@@ -268,27 +205,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         SharingStarted.WhileSubscribed(5_000),
         null,
     )
-    val ruleOpenPreset: StateFlow<OpenPreset?> = entryContext.map { it.openPreset }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
-        null,
-    )
-    val ruleBrowserHost: StateFlow<String?> = entryContext.map { it.browserHost }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
-        null,
-    )
-
     private val query = MutableStateFlow("")
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     private val debouncedQuery = query.debounce(120).distinctUntilChanged()
-    private val uiFilter = MutableStateFlow(UiPreferencesStore.initialFilter(app, "rules"))
     private val moduleStatus: StateFlow<ModuleStatus> = moduleRuntime.status
-    private val destination = MutableStateFlow(UiPreferencesRuntime.current.startPage.destination())
     private val expandedAppKey = MutableStateFlow<String?>(null)
-    // Keep independent navigation state for each top-level page.
-    private val pageQueries = mutableMapOf<Destination, String>()
-    private val pageExpandedApps = mutableMapOf<Destination, String?>()
 
     private data class PreparedCandidates(
         val candidates: List<ComponentCandidate>,
@@ -301,8 +222,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val filter: IntentKind?,
         val groups: List<AppGroup>,
         val selected: Set<ComponentRule> = emptySet(),
-        val uiFilter: UiFilter = UiFilter.ALL
-    )
+        )
 
     private data class RuntimeInputs(
         val module: ModuleStatus,
@@ -326,10 +246,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private data class ShellInputs(
         val syncStatus: String,
-        val destination: Destination,
         val expandedAppKey: String?,
-        val browserLinks: BrowserLinkConfig,
-        val browserHosts: Set<String>,
     )
 
     private val preparedCandidates = combine(
@@ -349,14 +266,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     private val grouped = combine(
-        preparedCandidates, filter, debouncedQuery, uiFilter, UiPreferencesRuntime.flow
-    ) { prepared, kind, text, ui, preferences ->
+        preparedCandidates, filter, debouncedQuery, UiPreferencesRuntime.flow
+    ) { prepared, kind, text, preferences ->
+        // Candidate visibility is never filtered at this layer. The V2 app list owns its own
+        // app-level filter (V2AppFilter) and the entry dimension owns its display mode, both
+        // visible to the user; a hidden candidate filter emptied the whole list with no control
+        // to clear it.
         ListContent(
             prepared.candidates,
             kind,
-            filterAppGroups(prepared.groups, prepared.selected, kind, text, ui, preferences.appSort, preferences),
+            filterAppGroups(
+                prepared.groups, prepared.selected, kind, text, UiFilter.ALL,
+                preferences,
+            ),
             prepared.selected,
-            ui
         )
     }.stateIn(
         viewModelScope,
@@ -395,12 +318,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val shellInputs = combine(
         app.syncStatus,
-        destination,
         expandedAppKey,
-        app.rules.browserLinks,
-        discoveredBrowserHosts,
-    ) { syncStatus, currentDestination, expanded, browserLinks, browserHosts ->
-        ShellInputs(syncStatus, currentDestination, expanded, browserLinks, browserHosts)
+    ) { syncStatus, expanded ->
+        ShellInputs(syncStatus, expanded)
     }
 
     val state: StateFlow<MainState> = combine(runtimeInputs, ruleInputs, shellInputs, query) {
@@ -423,32 +343,50 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             groups = content.groups,
             diagnosticMode = rules.diagnosticMode,
             syncStatus = shell.syncStatus,
-            destination = shell.destination,
             expandedAppKey = shell.expandedAppKey,
             hiddenFromApps = rules.hiddenFromApps,
             openTypes = effectiveOpenTypes(rules.openTypes, content.selected, rules.priorities),
             openTypesExplicit = rules.openTypes,
             directShareTypes = rules.directShareTypes,
-            browserLinks = shell.browserLinks,
-            browserAvailableHosts = availableDeepLinkHosts(
-                shell.browserLinks.hosts,
-                shell.browserHosts,
-                content.candidates
-            ),
-            uiFilter = content.uiFilter
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainState())
 
     init {
+        // The session collector must not scan before the restored space is adopted, otherwise the
+        // first scan would target user 0 and be discarded immediately afterwards.
+        val spaceReady = CompletableDeferred<Unit>()
         viewModelScope.launch {
-            app.spaces.refresh()
-            selectSpace(app.spaces.selected.value)
+            try {
+                app.spaces.refresh()
+                val initialUserId = app.spaces.selected.value
+                adoptSpace(initialUserId)
+                spaceReady.complete(Unit)
+                // The restored space is part of the same persisted configuration, so the session
+                // binding performs the first transfer; startup adds no runtime confirmation of its own.
+                completeSpaceSelection(initialUserId, confirmRuntime = false, forceCatalog = false)
+            } finally {
+                // Never strand the session collector if space discovery fails.
+                spaceReady.complete(Unit)
+            }
         }
         viewModelScope.launch {
+            spaceReady.await()
+            var detectedGeneration = Long.MIN_VALUE
             app.serviceSession.collectLatest { session ->
-                val status = moduleRuntime.readStatus(session)
+                // null is either the pre-bind state or a disconnect: there is nothing to refresh
+                // and reading status would only publish a misleading disconnected frame.
+                if (session == null) return@collectLatest
+                // One binding generation triggers exactly one full detection and candidate
+                // refresh; a repeated value of the same generation is not a new event.
+                if (session.generation == detectedGeneration) return@collectLatest
+                detectedGeneration = session.generation
+                // A new binding generation is the only event that must re-run the full scope
+                // detection; ordinary resumes use the lightweight status read instead. The
+                // immediate configuration transfer is owned by ListCleanerApp's session
+                // collector, so this path only reads status and refreshes candidates.
+                val status = moduleRuntime.detect(sync = false)
                 refresh()
-                if (session != null && status.outdated) {
+                if (status.outdated) {
                     Log.i(TAG, "Older hook generation is still running; waiting for user action or reboot")
                 }
             }
@@ -456,267 +394,77 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setDiagnosticMode(enabled: Boolean) {
+        // Diagnostic mode is a rule field: its revision schedules the runtime sync on its own.
         app.rules.setDiagnosticMode(enabled)
-        refreshModuleStatus()
     }
 
-    val surfaceFilters: StateFlow<com.yagay.ListCleaner.domain.SurfaceFilterConfig>
-        get() = app.rules.surfaceFilters
+    val systemUi: StateFlow<com.yagay.ListCleaner.domain.SystemUiConfig>
+        get() = app.rules.systemUi
 
-    /** Space-checked surface edit; repository validates identity and writes under one lock. */
-    fun setSurfaceFiltersForSpace(
+    /** Space-checked SystemUI edit; repository validates identity and writes under one lock. */
+    fun setSystemUiForSpace(
         userId: Int,
-        value: com.yagay.ListCleaner.domain.SurfaceFilterConfig,
+        value: com.yagay.ListCleaner.domain.SystemUiConfig,
     ): Boolean {
         if (!canEdit() || selectedSpace.value != userId) return false
         return runCatching {
-            val accepted = app.rules.setSurfaceFiltersForSpace(userId, value)
-            if (accepted) viewModelScope.launch { app.synchronize() }
-            accepted
+            app.rules.setSystemUiForSpace(userId, value)
         }.getOrDefault(false)
     }
 
-    /** One Entry + LSPosed Modes transaction, with a single runtime sync. */
+    /** One Entry + LSPosed Modes transaction; the rule revision schedules the runtime sync. */
     fun applyModesForSpace(
         userId: Int,
         disabledKinds: Set<IntentKind>?,
-        disabledSurfaces: Set<com.yagay.ListCleaner.domain.SurfaceKind>?,
     ): Boolean {
         if (!canEdit() || selectedSpace.value != userId) return false
         return runCatching {
-            val accepted = app.rules.applyModesForSpace(userId, disabledKinds, disabledSurfaces)
-            if (accepted && (disabledKinds != null || disabledSurfaces != null)) {
-                viewModelScope.launch { app.synchronize() }
-            }
-            accepted
+            app.rules.applyModesForSpace(userId, disabledKinds)
         }.getOrDefault(false)
     }
 
-    fun setSurfaceFilters(value: com.yagay.ListCleaner.domain.SurfaceFilterConfig): Boolean {
+    fun setSystemUi(value: com.yagay.ListCleaner.domain.SystemUiConfig): Boolean {
         if (!canEdit()) return false
         return runCatching {
-            app.rules.setSurfaceFilters(value)
-            viewModelScope.launch { app.synchronize() }
+            app.rules.setSystemUi(value)
             true
         }.getOrDefault(false)
     }
 
     fun setHiddenFromApps(packages: Set<String>) {
         app.rules.setHiddenFromApps(packages)
-        viewModelScope.launch { app.synchronize() }
     }
 
-    fun setCustomOpenDefinition(preset: OpenPreset, definition: CustomOpenDefinition?) {
-        if (!canEdit()) return
-        app.rules.setCustomOpenDefinition(preset, definition)
-        refresh()
-    }
-
+    /** Candidate refresh only: scope detection and config sync are separate responsibilities. */
     fun refresh(forceCatalog: Boolean = false, manualProactive: Boolean = false) {
         candidateController.refresh(forceCatalog, manualProactive)
-        refreshModuleStatus()
     }
 
-    fun refreshModuleStatus() = moduleRuntime.refresh()
+    /** Explicit "re-check": full scope detection plus a runtime synchronization. */
+    fun refreshModuleStatus() {
+        moduleRuntime.refreshDetection()
+    }
 
     fun resolveRecovery(restore: Boolean) {
         viewModelScope.launch {
+            // Recovery persists the chosen configuration and publishes the resulting runtime
+            // status itself; only the candidate catalog needs a follow-up refresh here.
             app.resolveRecovery(restore)
             refresh()
         }
     }
 
-    fun applyModuleUpdate() = moduleRuntime.applyUpdate { refresh() }
-
     private fun canEdit(): Boolean = app.rules.hasLocalConfiguration().also {
         if (!it) candidateController.showError(app.getString(R.string.editing_requires_recovery))
     }
 
-    private fun genericOpenSelected(): Set<ComponentRule> =
-        app.rules.rules.value.filterTo(linkedSetOf()) { it.kind == IntentKind.OPEN }
-
-    private fun genericDeepLinkSelected(): Set<ComponentRule> =
-        app.rules.rules.value.filterTo(linkedSetOf()) { it.kind == IntentKind.DEEP_LINK }
-
-    fun setBrowserHosts(hosts: Set<String>) {
-        if (!canEdit()) return
-        app.rules.setBrowserHosts(hosts)
-        refresh()
-    }
-
-    private fun ensureBrowserHostConfigured(host: String): String? {
-        val normalized = normalizeBrowserHost(host) ?: return null
-        val current = app.rules.browserLinks.value
-        if (normalized in current.hosts) return normalized
-        if (current.hosts.size >= BrowserLinkConfig.MAX_HOSTS) return null
-        app.rules.setBrowserHosts(current.hosts + normalized)
-        return normalized
-    }
-
     fun toggle(rule: ComponentRule) { if (canEdit()) app.rules.toggle(rule) }
-    /** Read the authoritative repository immediately after the synchronous Apply call. */
-    fun entryRulesMatch(changes: Map<ComponentRule, Boolean>): Boolean {
-        val saved = app.rules.rules.value
-        return changes.all { (rule, selected) ->
-            (ComponentRule.fromId(rule.id) in saved) == selected
-        }
-    }
-
-
-    fun setGroupSelected(group: AppGroup, selected: Boolean, filter: IntentKind?, preset: OpenPreset?) {
-        if (!canEdit()) return
-        val editable = group.components.map { it.rule }
-            .filterNot { isRuleBulkProtected(filter, preset, it) }
-        if (editable.isNotEmpty()) app.rules.setSelected(editable, selected)
-    }
-
-    fun toggleOpenType(preset: OpenPreset, rule: ComponentRule) {
-        if (canEdit() && rule !in genericOpenSelected()) app.rules.toggleOpenType(preset, rule)
-    }
-
-    fun setOpenTypeGroupSelected(preset: OpenPreset, group: AppGroup, selected: Boolean) {
-        if (!canEdit()) return
-        val editable = group.components.map { it.rule }
-            .filterNot { it in genericOpenSelected() || isRuleBulkProtected(IntentKind.OPEN, preset, it) }
-        if (editable.isNotEmpty()) app.rules.setOpenTypeSelected(preset, editable, selected)
-    }
-
-    fun toggleBrowserHost(host: String, rule: ComponentRule) {
-        if (!canEdit() || rule in genericDeepLinkSelected()) return
-        val normalized = ensureBrowserHostConfigured(host) ?: return
-        app.rules.toggleBrowserHost(normalized, rule)
-    }
-
-    fun setBrowserHostGroupSelected(host: String, group: AppGroup, selected: Boolean) {
-        if (!canEdit()) return
-        val lockScope = browserRuleBulkLockScope(host)
-        val editable = group.components.map { it.rule }.filterNot {
-            it in genericDeepLinkSelected() || bulkLocks.isProtected(lockScope, it.packageName, it.id)
-        }
-        if (editable.isEmpty()) return
-        val normalized = ensureBrowserHostConfigured(host) ?: return
-        app.rules.setBrowserHostSelected(normalized, editable, selected)
-    }
-
-    fun selectBrowserHostRules(host: String, rules: Collection<ComponentRule>, lockScope: String) =
-        mutateBrowserHostRules(host, rules, lockScope, SelectionOperation.SELECT)
-
-    fun deselectBrowserHostRules(host: String, rules: Collection<ComponentRule>, lockScope: String) =
-        mutateBrowserHostRules(host, rules, lockScope, SelectionOperation.DESELECT)
-
-    fun invertBrowserHostRules(host: String, rules: Collection<ComponentRule>, lockScope: String) =
-        mutateBrowserHostRules(host, rules, lockScope, SelectionOperation.INVERT)
-
-    private fun mutateBrowserHostRules(
-        host: String,
-        rules: Collection<ComponentRule>,
-        lockScope: String,
-        operation: SelectionOperation,
-    ) {
-        if (!canEdit() || rules.isEmpty()) return
-        val editable = rules.distinct()
-            .filterNot { it in genericDeepLinkSelected() }
-            .filterNot { bulkLocks.isProtected(lockScope, it.packageName, it.id) }
-        if (editable.isEmpty()) return
-        val normalized = when (operation) {
-            SelectionOperation.DESELECT -> normalizeBrowserHost(host)?.takeIf { it in app.rules.browserLinks.value.hosts }
-            else -> ensureBrowserHostConfigured(host)
-        } ?: return
-        when (operation) {
-            SelectionOperation.SELECT -> app.rules.setBrowserHostSelected(normalized, editable, true)
-            SelectionOperation.DESELECT -> app.rules.setBrowserHostSelected(normalized, editable, false)
-            SelectionOperation.INVERT -> app.rules.invertBrowserHostSelected(normalized, editable)
-        }
-    }
-
-    fun selectDirectShareTypeRules(
-        type: DirectShareType, rules: Collection<ComponentRule>, lockScope: String,
-    ) = mutateDirectShareTypeRules(type, rules, lockScope, true)
-
-    fun deselectDirectShareTypeRules(
-        type: DirectShareType, rules: Collection<ComponentRule>, lockScope: String,
-    ) = mutateDirectShareTypeRules(type, rules, lockScope, false)
-
-    private fun mutateDirectShareTypeRules(
-        type: DirectShareType, rules: Collection<ComponentRule>, scope: String, selected: Boolean,
-    ) {
-        if (!canEdit()) return
-        val generic = app.rules.rules.value.filterTo(hashSetOf()) {
-            it.kind == IntentKind.DIRECT_SHARE
-        }
-        val editable = rules.distinct().filter {
-            it.kind == IntentKind.DIRECT_SHARE &&
-                it !in generic && !bulkLocks.isProtected(scope, it.packageName, it.id)
-        }
-        if (editable.isNotEmpty()) app.rules.setDirectShareTypeSelected(type, editable, selected)
-    }
-
-    fun selectShareTypeRules(
-        kind: IntentKind, key: String, rules: Collection<ComponentRule>, scope: String,
-    ) = mutateShareTypeRules(kind, key, rules, scope, true)
-
-    fun deselectShareTypeRules(
-        kind: IntentKind, key: String, rules: Collection<ComponentRule>, scope: String,
-    ) = mutateShareTypeRules(kind, key, rules, scope, false)
-
-    private fun mutateShareTypeRules(
-        kind: IntentKind, key: String, rules: Collection<ComponentRule>, scope: String,
-        selected: Boolean,
-    ) {
-        if (!canEdit() || kind !in setOf(IntentKind.SHARE, IntentKind.SHARE_MULTIPLE)) return
-        val generic = app.rules.rules.value.filterTo(hashSetOf()) { it.kind == kind }
-        val editable = rules.distinct().filter {
-            it.kind == kind && it !in generic &&
-                !bulkLocks.isProtected(scope, it.packageName, it.id)
-        }
-        if (editable.isNotEmpty()) app.rules.setShareTypeSelected(kind, key, editable, selected)
-    }
-
-    fun selectOpenTypeRules(preset: OpenPreset, rules: Collection<ComponentRule>, lockScope: String) =
-        mutateOpenTypeRules(preset, rules, lockScope, SelectionOperation.SELECT)
-
-    fun deselectOpenTypeRules(preset: OpenPreset, rules: Collection<ComponentRule>, lockScope: String) =
-        mutateOpenTypeRules(preset, rules, lockScope, SelectionOperation.DESELECT)
-
-    fun invertOpenTypeRules(preset: OpenPreset, rules: Collection<ComponentRule>, lockScope: String) =
-        mutateOpenTypeRules(preset, rules, lockScope, SelectionOperation.INVERT)
-
-    private fun mutateOpenTypeRules(
-        preset: OpenPreset,
-        rules: Collection<ComponentRule>,
-        lockScope: String,
-        operation: SelectionOperation,
-    ) {
-        if (!canEdit() || rules.isEmpty()) return
-        val editable = rules.distinct()
-            .filterNot { it in genericOpenSelected() }
-            .filterNot { bulkLocks.isProtected(lockScope, it.packageName, it.id) }
-        if (editable.isEmpty()) return
-        when (operation) {
-            SelectionOperation.SELECT -> app.rules.setOpenTypeSelected(preset, editable, true)
-            SelectionOperation.DESELECT -> app.rules.setOpenTypeSelected(preset, editable, false)
-            SelectionOperation.INVERT -> app.rules.invertOpenTypeSelected(preset, editable)
-        }
-    }
 
     fun selectRules(rules: Collection<ComponentRule>, filter: IntentKind?, preset: OpenPreset?) =
         mutateRules(rules, filter, preset, SelectionOperation.SELECT)
 
     fun deselectRules(rules: Collection<ComponentRule>, filter: IntentKind?, preset: OpenPreset?) =
         mutateRules(rules, filter, preset, SelectionOperation.DESELECT)
-
-    /** Only acknowledge stale-rule cleanup after repository state confirms it. */
-    fun removeStaleRules(rules: Collection<ComponentRule>): Boolean {
-        if (!canEdit() || rules.isEmpty() ||
-            rules.any { isRuleBulkProtected(null, null, it) }) return false
-        return runCatching {
-            app.rules.setSelected(rules, false)
-            rules.none { it in app.rules.rules.value }
-        }.getOrDefault(false)
-    }
-
-    fun invertRules(rules: Collection<ComponentRule>, filter: IntentKind?, preset: OpenPreset?) =
-        mutateRules(rules, filter, preset, SelectionOperation.INVERT)
 
     private fun mutateRules(
         rules: Collection<ComponentRule>,
@@ -736,29 +484,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private enum class SelectionOperation { SELECT, DESELECT, INVERT }
 
-    internal fun bulkLockState(scope: String, appId: String, itemIds: Collection<String>): BulkLockState =
-        bulkLocks.state(scope, appId, itemIds)
-    internal fun isBulkItemLocked(scope: String, itemId: String): Boolean = bulkLocks.isItemLocked(scope, itemId)
-    internal fun isBulkAppLocked(scope: String, appId: String): Boolean = bulkLocks.isAppLocked(scope, appId)
-    internal fun isBulkProtected(scope: String, appId: String, itemId: String): Boolean =
-        bulkLocks.isProtected(scope, appId, itemId)
-    internal fun setBulkAppLocked(scope: String, appId: String, itemIds: Collection<String>, locked: Boolean) =
-        bulkLocks.setAppLocked(scope, appId, itemIds, locked)
-    internal fun setBulkItemLocked(scope: String, itemId: String, locked: Boolean) =
-        bulkLocks.setItemLocked(scope, itemId, locked)
-
     private fun ruleScopes(filter: IntentKind?, preset: OpenPreset?, rule: ComponentRule): List<String> {
         if (filter != null) return listOf(ruleBulkLockScope(filter, preset))
 
         val scopes = linkedSetOf(ruleBulkLockScope(null, null), ruleBulkLockScope(rule.kind, null))
         if (rule.kind == IntentKind.OPEN) {
-            val candidate = candidates.value.firstOrNull { it.rule.id == rule.id }
+            // Indexed lookup plus a memo: this runs for every rule on every recomposition that
+            // touches the groups, and each OPEN rule would otherwise re-run the evidence regexes
+            // once per configured preset.
+            val candidate = candidateById()[rule.id]
             if (candidate != null) {
                 val openTypes = app.rules.openTypes.value
-                openTypes.configuredPresets().forEach { typedPreset ->
-                    if (candidate.matchesOpenPreset(typedPreset, openTypes.customDefinitions)) {
-                        scopes += ruleBulkLockScope(IntentKind.OPEN, typedPreset)
-                    }
+                openPresetsFor(candidate, openTypes).forEach { typedPreset ->
+                    scopes += ruleBulkLockScope(IntentKind.OPEN, typedPreset)
                 }
             }
         }
@@ -783,23 +521,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    internal fun isRuleBulkProtected(filter: IntentKind?, preset: OpenPreset?, rule: ComponentRule): Boolean =
-        ruleScopes(filter, preset, rule).any { scope -> bulkLocks.isProtected(scope, rule.packageName, rule.id) }
-
-    internal fun isRuleAppLocked(
-        filter: IntentKind?,
-        preset: OpenPreset?,
-        appId: String,
-        rules: Collection<ComponentRule>
-    ): Boolean {
-        if (filter != null) return bulkLocks.isAppLocked(ruleBulkLockScope(filter, preset), appId)
-        return rules.distinctBy { it.kind }.all { rule ->
-            bulkLocks.isAppLocked(ruleBulkLockScope(rule.kind, null), appId)
-        } && rules.isNotEmpty()
+    /**
+     * Candidate lookup by rule id, rebuilt only when the candidate list itself changes.
+     * [ruleScopes] runs for every rule on every recomposition that touches the groups, so a
+     * linear scan per rule would make that pass quadratic in the candidate count.
+     */
+    /** Preset matches of one candidate, keyed by the candidate and the open-type config. */
+    private var openPresetMemoFor: Pair<List<ComponentCandidate>, Any>? = null
+    private var openPresetMemo: Map<String, List<OpenPreset>> = emptyMap()
+    private fun openPresetsFor(
+        candidate: ComponentCandidate,
+        openTypes: OpenTypeConfig,
+    ): List<OpenPreset> {
+        val key = candidates.value to (openTypes.rules to openTypes.customDefinitions)
+        if (openPresetMemoFor != key) {
+            openPresetMemoFor = key
+            openPresetMemo = emptyMap()
+        }
+        return openPresetMemo[candidate.rule.id] ?: run {
+            val matched = openTypes.configuredPresets().filter { preset ->
+                candidate.matchesOpenPreset(preset, openTypes.customDefinitions)
+            }
+            openPresetMemo = openPresetMemo + (candidate.rule.id to matched)
+            matched
+        }
     }
 
-    internal fun isRuleAppLockedForRule(filter: IntentKind?, preset: OpenPreset?, rule: ComponentRule): Boolean =
-        ruleScopes(filter, preset, rule).any { scope -> bulkLocks.isAppLocked(scope, rule.packageName) }
+    private var indexedCandidatesFor: List<ComponentCandidate>? = null
+    private var indexedCandidates: Map<String, ComponentCandidate> = emptyMap()
+    private fun candidateById(): Map<String, ComponentCandidate> {
+        val current = candidates.value
+        if (indexedCandidatesFor !== current) {
+            indexedCandidatesFor = current
+            indexedCandidates = current.associateBy { it.rule.id }
+        }
+        return indexedCandidates
+    }
+
+    internal fun isRuleBulkProtected(filter: IntentKind?, preset: OpenPreset?, rule: ComponentRule): Boolean =
+        ruleScopes(filter, preset, rule).any { scope -> bulkLocks.isProtected(scope, rule.packageName, rule.id) }
 
     internal fun setRuleAppLocked(
         filter: IntentKind?,
@@ -840,10 +600,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         bulkLocks.setItemLocked(ruleBulkLockScope(rule.kind, null), rule.id, true)
     }
 
-    internal fun toggleBulkAppLock(scope: String, appId: String, itemIds: Collection<String>) =
-        bulkLocks.toggleApp(scope, appId, itemIds)
-    internal fun toggleBulkItemLock(scope: String, itemId: String) = bulkLocks.toggleItem(scope, itemId)
-
     fun setDisabledEntryKinds(kinds: Set<com.yagay.ListCleaner.domain.IntentKind>) {
         if (canEdit()) app.rules.setDisabledEntryKinds(kinds)
     }
@@ -855,32 +611,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (canEdit()) app.rules.setKindDisplayMode(kind, value)
     }
     fun setFilter(value: IntentKind?) { entryContext.update { it.withKind(value) } }
-    fun setRuleOpenPreset(value: OpenPreset?) { entryContext.update { it.copy(openPreset = value) } }
-    fun setRuleBrowserHost(value: String?) { entryContext.update { it.copy(browserHost = value) } }
-    fun setQuery(value: String) {
-        query.value = value
-        pageQueries[destination.value] = value
-    }
-    fun setUiFilter(value: UiFilter) {
-        uiFilter.value = value
-        UiPreferencesStore.rememberFilter(app, value)
-    }
-    fun setDestination(value: Destination) {
-        // Restore the compact beta-style Root destination while preserving the main engines.
-        val target = value
-        val previous = destination.value
-        if (previous == target) return
-        val rememberSearch = UiPreferencesRuntime.current.rememberPageSearch
-        if (rememberSearch) pageQueries[previous] = query.value else pageQueries.clear()
-        pageExpandedApps[previous] = expandedAppKey.value
-        destination.value = target
-        query.value = if (rememberSearch) pageQueries[target].orEmpty() else ""
-        expandedAppKey.value = pageExpandedApps[target]
-    }
-    fun toggleExpandedApp(key: String) {
-        val next = if (expandedAppKey.value == key) null else key
-        expandedAppKey.value = next
-        pageExpandedApps[destination.value] = next
+
+    /**
+     * Clear the live search input without touching the per-page memory. Navigation and other
+     * implicit dismissals use this so returning to a page restores what the user typed there.
+     */
+    fun closeSearchInput() {
+        query.value = ""
     }
     /** Preserve the existing rule JSON format while adding optional manager-only preferences. */
     private fun backupExtras(content: String): Pair<org.json.JSONObject?, List<String>?> {
@@ -923,13 +660,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         app.rules.importSpaces(content, targets)
         // The backup never imports executable Root actions or overwrites global UI preferences.
-        refresh(forceCatalog = true)
-    }
-
-    fun backupCheckpoint(): String = app.rules.createSpaceCheckpoint()
-
-    fun restoreBackupCheckpoint(checkpoint: String) {
-        app.rules.restoreSpaceCheckpoint(checkpoint)
+        // A restore must reach the hooked process immediately, not only after the debounce.
+        if (app.currentSession() != null) viewModelScope.launch { app.synchronize() }
         refresh(forceCatalog = true)
     }
 
@@ -983,61 +715,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (canEdit()) app.rules.setComponentTitle(ruleId, title)
     }
 
+    fun setComponentOrder(kind: IntentKind, order: List<String>) {
+        if (canEdit()) app.rules.setComponentOrder(kind, order)
+    }
+
     fun applyPriorityDraft(kind: IntentKind, expected: List<String>, desired: List<String>, lockScope: String): Boolean =
         priorityEditor.applyKindDraft(kind, expected, desired, lockScope)
-
-    fun applyShareTypePriorityDraft(
-        kind: IntentKind, key: String, expected: List<String>, desired: List<String>, lockScope: String,
-    ): Boolean = priorityEditor.applyShareTypeDraft(kind, key, expected, desired, lockScope)
-
-    fun applyOpenTypePriorityDraft(preset: OpenPreset, expected: List<String>, desired: List<String>, lockScope: String): Boolean =
-        priorityEditor.applyOpenTypeDraft(preset, expected, desired, lockScope)
-
-    fun applyBrowserHostPriorityDraft(host: String, expected: List<String>, desired: List<String>, lockScope: String): Boolean =
-        priorityEditor.applyBrowserHostDraft(host, expected, desired, lockScope)
-
-    fun selectPriorityApps(kind: IntentKind, packageNames: Collection<String>, lockScope: String) =
-        priorityEditor.selectApps(kind, packageNames, lockScope)
-    fun deselectPriorityApps(kind: IntentKind, packageNames: Collection<String>, lockScope: String) =
-        priorityEditor.deselectApps(kind, packageNames, lockScope)
-    fun invertPriorityApps(kind: IntentKind, packageNames: Collection<String>, lockScope: String) =
-        priorityEditor.invertApps(kind, packageNames, lockScope)
-    fun pinApp(kind: IntentKind, packageName: String) = priorityEditor.pin(kind, packageName)
-    fun removePriority(kind: IntentKind, packageName: String) = priorityEditor.remove(kind, packageName)
-    fun movePriority(kind: IntentKind, packageName: String, offset: Int, visible: List<String>) =
-        priorityEditor.move(kind, packageName, offset, visible)
-    fun movePriorityTo(kind: IntentKind, packageName: String, target: String, visible: List<String>, expected: List<String>) =
-        priorityEditor.moveTo(kind, packageName, target, visible, expected)
-
-    fun selectBrowserHostPriorityApps(host: String, packageNames: Collection<String>, lockScope: String) =
-        priorityEditor.selectBrowserHost(host, packageNames, lockScope)
-    fun deselectBrowserHostPriorityApps(host: String, packageNames: Collection<String>, lockScope: String) =
-        priorityEditor.deselectBrowserHost(host, packageNames, lockScope)
-    fun invertBrowserHostPriorityApps(host: String, packageNames: Collection<String>, lockScope: String) =
-        priorityEditor.invertBrowserHost(host, packageNames, lockScope)
-    fun pinBrowserHostApp(host: String, packageName: String) = priorityEditor.pinBrowserHost(host, packageName)
-    fun removeBrowserHostPriority(host: String, packageName: String) = priorityEditor.removeBrowserHost(host, packageName)
-    fun moveBrowserHostPriority(host: String, packageName: String, offset: Int, visible: List<String>) =
-        priorityEditor.moveBrowserHost(host, packageName, offset, visible)
-    fun moveBrowserHostPriorityTo(
-        host: String, packageName: String, target: String, visible: List<String>, expected: List<String>
-    ) = priorityEditor.moveBrowserHostTo(host, packageName, target, visible, expected)
-    fun resetBrowserHostPriority(host: String) = priorityEditor.resetBrowserHost(host)
-
-    fun selectOpenTypePriorityApps(preset: OpenPreset, packageNames: Collection<String>, lockScope: String) =
-        priorityEditor.selectOpenType(preset, packageNames, lockScope)
-    fun deselectOpenTypePriorityApps(preset: OpenPreset, packageNames: Collection<String>, lockScope: String) =
-        priorityEditor.deselectOpenType(preset, packageNames, lockScope)
-    fun invertOpenTypePriorityApps(preset: OpenPreset, packageNames: Collection<String>, lockScope: String) =
-        priorityEditor.invertOpenType(preset, packageNames, lockScope)
-    fun pinOpenTypeApp(preset: OpenPreset, packageName: String) = priorityEditor.pinOpenType(preset, packageName)
-    fun removeOpenTypePriority(preset: OpenPreset, packageName: String) = priorityEditor.removeOpenType(preset, packageName)
-    fun moveOpenTypePriority(preset: OpenPreset, packageName: String, offset: Int, visible: List<String>) =
-        priorityEditor.moveOpenType(preset, packageName, offset, visible)
-    fun moveOpenTypePriorityTo(
-        preset: OpenPreset, packageName: String, target: String, visible: List<String>, expected: List<String>
-    ) = priorityEditor.moveOpenTypeTo(preset, packageName, target, visible, expected)
-    fun resetOpenTypePriority(preset: OpenPreset) = priorityEditor.resetOpenType(preset)
 
     fun requestScope() = moduleRuntime.requestScope()
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 主页顶部标签页 -->
+    <string name="v2q_home_tab_share">分享菜单</string>
+    <string name="v2q_home_tab_component">组件</string>
+    <string name="v2q_home_tab_tile">磁贴</string>
+    <string name="v2q_home_tab_text">文本处理</string>
+</resources>

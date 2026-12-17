@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home page top-level tabs -->
+    <string name="v2q_home_tab_share">Share menu</string>
+    <string name="v2q_home_tab_component">Components</string>
+    <string name="v2q_home_tab_tile">Tiles</string>
+    <string name="v2q_home_tab_text">Text menu</string>
+</resources>

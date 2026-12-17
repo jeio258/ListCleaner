@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App-level lock on the root list -->
+    <string name="v2g_app_lock">Lock this app</string>
+    <string name="v2g_app_unlock">Unlock this app</string>
+
+    <!-- Entry dimension: display mode, category switches and locks -->
+    <string name="v2g_display_hide_selected">Hide</string>
+    <string name="v2g_display_show_selected">Show</string>
+    <string name="v2g_display_show_all">Show all</string>
+    <string name="v2g_entry_filtered_empty">No entries match the current view.</string>
+    <string name="v2g_entry_lock">Lock entry</string>
+    <string name="v2g_entry_unlock">Unlock entry</string>
+    <string name="v2g_entry_locked">Locked</string>
+    <string name="v2g_display_hide_hint">Lists only the %1$d ticked entries</string>
+    <string name="v2g_display_show_hint">Lists only the %1$d unticked entries</string>
+    <string name="v2g_display_all_hint">Lists all %1$d entries</string>
+</resources>

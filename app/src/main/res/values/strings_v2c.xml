@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Global drawer -->
+    <string name="v2c_drawer_current_space">Current space</string>
+    <string name="v2c_drawer_space_hint">Switching changes the data source of the whole tree.</string>
+    <string name="v2c_drawer_footer">Rules, priority order and component states are stored on this device. Review the diagnostic package before sharing it.</string>
+    <string name="v2c_drawer_item_priority_title">Priority order</string>
+    <string name="v2c_drawer_item_priority_desc">Review and reorder apps that already have a priority. Set priorities by long-pressing an entry in an app panel.</string>
+    <string name="v2c_drawer_item_spaces_title">User spaces</string>
+    <string name="v2c_drawer_item_spaces_desc">Switch Android users and work profiles; each space keeps its own rules.</string>
+    <string name="v2c_drawer_item_backup_title">Backup and restore</string>
+    <string name="v2c_drawer_item_backup_desc">Export rules, priority order and component states to JSON, or restore them.</string>
+    <string name="v2c_drawer_item_appearance_title">Appearance</string>
+    <string name="v2c_drawer_item_appearance_desc">Color mode, accent color, density and icon size.</string>
+    <string name="v2c_drawer_item_diagnostic_title">Diagnostics</string>
+    <string name="v2c_drawer_item_diagnostic_desc">Module status, runtime counters, log recording and diagnostic export.</string>
+    <string name="v2c_drawer_item_about_title">About</string>
+    <string name="v2c_drawer_item_about_desc">Version, license and project links.</string>
+
+    <!-- Priority order -->
+    <string name="v2c_priority_title">Priority order</string>
+    <string name="v2c_priority_subtitle">Review and reorder configured priorities. Set new ones by long-pressing an entry in an app panel.</string>
+    <string name="v2c_priority_selected_header">Configured apps (%1$d)</string>
+    <string name="v2c_priority_rank">Position %1$d</string>
+    <string name="v2c_priority_empty">No app has a priority here yet. Long-press an entry in an app\'s panel to set one.</string>
+    <string name="v2c_priority_remove">Remove</string>
+    <string name="v2c_priority_move_up">Move up</string>
+    <string name="v2c_priority_move_down">Move down</string>
+
+    <!-- Diagnostics -->
+    <string name="v2c_diagnostic_title">Diagnostics</string>
+    <string name="v2c_diagnostic_subtitle">Module status and runtime counters</string>
+    <string name="v2c_diagnostic_module_section">Module status</string>
+    <string name="v2c_diagnostic_injected">LSPosed injected</string>
+    <string name="v2c_diagnostic_not_injected">LSPosed not injected</string>
+    <string name="v2c_diagnostic_version_match">Version matched</string>
+    <string name="v2c_diagnostic_version_mismatch">Version mismatch</string>
+    <string name="v2c_diagnostic_version_detail">Module %1$d, hook compatibility %2$d</string>
+    <string name="v2c_diagnostic_confirmed">system_server confirmed the current configuration</string>
+    <string name="v2c_diagnostic_unconfirmed_title">system_server has not confirmed the current configuration</string>
+    <string name="v2c_diagnostic_unconfirmed_body">Rules may not be active yet. Reboot the device, or check in LSPosed that the system framework scope is enabled.</string>
+    <string name="v2c_diagnostic_metrics_section">Runtime counters</string>
+    <string name="v2c_diagnostic_query_hits">Intent query hooks</string>
+    <string name="v2c_diagnostic_visibility_hits">App visibility filters</string>
+    <string name="v2c_diagnostic_order_hits">Order rewrites</string>
+    <string name="v2c_diagnostic_metrics_note">Ordering and some chooser entries run in a separate Resolver/Chooser process, so a zero count alone does not prove the rules are inactive.</string>
+    <string name="v2c_diagnostic_actions_section">Actions</string>
+    <string name="v2c_diagnostic_mode">Diagnostic mode</string>
+    <string name="v2c_diagnostic_mode_help">Records queried categories, matched rules and skip reasons, with rate limiting to bound diagnostic size.</string>
+    <string name="v2c_diagnostic_recording">Multi-space log recording</string>
+    <string name="v2c_diagnostic_recording_idle">Records the logs of all Android users for cross-space troubleshooting.</string>
+    <string name="v2c_diagnostic_recording_active">Recording. It keeps running after you leave; tap again to stop.</string>
+    <string name="v2c_diagnostic_recording_export">Recording files are included in the full diagnostic package.</string>
+    <string name="v2c_diagnostic_export_summary">Export summary package</string>
+    <string name="v2c_diagnostic_export_full">Export full package</string>
+    <string name="v2c_diagnostic_export_full_warning">The full package contains unmasked rules, targets, process information and logs. Review it before sharing.</string>
+    <string name="v2c_diagnostic_refresh">Refresh runtime status</string>
+
+    <!-- Impact preview and undo -->
+    <string name="v2c_impact_title">This affects %1$d apps and %2$d rules</string>
+    <string name="v2c_impact_undo_hint">You can undo within 8 seconds after applying.</string>
+    <string name="v2c_impact_item_count">%1$d rules</string>
+    <string name="v2c_impact_confirm">Apply %1$d rules</string>
+    <string name="v2c_impact_cancel">Back to adjust</string>
+    <string name="v2c_undo">Undo</string>
+
+    <!-- Search overlay -->
+    <string name="v2c_drawer_item_scope_title">LSPosed scope</string>
+    <string name="v2c_drawer_item_scope_desc">Granted, missing and running targets</string>
+    <string name="v2c_drawer_item_notifications_title">Notifications</string>
+    <string name="v2c_drawer_item_notifications_desc">Channels, categories and live notifications</string>
+    <string name="v2c_drawer_item_settings_title">Scan and list settings</string>
+    <string name="v2d_settings_subtitle">Scanning policy and default list view</string>
+</resources>

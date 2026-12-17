@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 优先级排序 -->
+    <string name="v2h_priority_conflict_title">顺序未应用</string>
+    <string name="v2h_priority_conflict_body">已保存的顺序在其他位置发生变化，你的改动仍保留在编辑器中。请重新加载最新顺序后再试。</string>
+    <string name="v2h_priority_conflict_reload">重新加载</string>
+
+    <!-- 诊断 -->
+    <string name="v2h_diagnostic_technical">显示技术详情</string>
+    <string name="v2h_diagnostic_technical_help">版本详情与运行计数</string>
+    <string name="v2h_diagnostic_file_section">预览最终打开方式</string>
+    <string name="v2h_diagnostic_file_help">选择实际文件，查看本机最终会以什么方式打开它。</string>
+    <string name="v2h_diagnostic_inspect_file">选择文件并预览</string>
+    <string name="v2h_diagnostic_file_checking">正在检查…</string>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v2m_copy_summary">复制诊断摘要</string>
+    <string name="v2m_copy_summary_done">摘要已复制到剪贴板</string>
+    <string name="v2m_copy_summary_failed">复制摘要失败</string>
+
+    <string name="v2_error_title_partial">部分应用未能扫描</string>
+
+    <string name="v2m_version_unknown">模块版本未知，hook 兼容版本 %1$d</string>
+
+    <string name="v2o_group_count">%1$d 项</string>
+
+    <string name="v2e_category_expand">通知类型</string>
+
+
+    <string name="v2f_scope_granted_expand">已授权包名</string>
+    <string name="v2f_scope_recommended_expand">推荐包名</string>
+
+    <string name="v2b_entry_title_qualified">%1$s · %2$s</string>
+
+    <string name="v2m_rom_section">当前设备</string>
+    <string name="v2m_rom_miui_title">检测到 MIUI / HyperOS</string>
+    <string name="v2m_rom_miui_detail">桌面在开机时会通过空 Activity 解析部分入口；模块已做容错，但重启后立刻发生的桌面崩溃仍可能来自这条路径。</string>
+    <string name="v2m_rom_oplus_title">检测到 ColorOS 系列</string>
+    <string name="v2m_rom_oplus_detail">已下载应用设置页位于私有 Fragment 之后，模块因此使用专用 root 命令启动，而不是公开路径。</string>
+</resources>

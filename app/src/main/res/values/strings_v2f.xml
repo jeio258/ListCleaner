@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v2f_scope_title">LSPosed scope</string>
+    <string name="v2f_scope_subtitle">Review authorized hosts, missing scope and runtime targets</string>
+
+    <string name="v2f_scope_granted_section">Authorized scope</string>
+    <string name="v2f_scope_grant_unknown">Authorization result is not available yet.</string>
+    <string name="v2f_scope_none_granted">No scope is authorized yet.</string>
+    <string name="v2f_scope_partial_warning">Partial authorization: %1$d recommended scope item(s) are still missing. The module may still work.</string>
+
+    <string name="v2f_scope_recommended_section">Recommended scope</string>
+    <string name="v2f_scope_no_recommended_host">No host was confirmed for automatic scope. A default handler may already exist, or the system may use another resolver implementation.</string>
+    <string name="v2f_scope_all_granted">All recommended scope is authorized.</string>
+    <string name="v2f_scope_missing_section">Missing scope</string>
+    <string name="v2f_scope_missing_hint">%1$d recommended scope item(s) are not authorized yet. Request them from LSPosed or grant them manually.</string>
+    <string name="v2f_scope_missing_unknown">Missing scope cannot be calculated until the authorization result is available.</string>
+    <string name="v2f_scope_manual_host_warning">Unconfirmed host %1$s (process %2$s): compatibility is not confirmed, so it is not requested automatically. Check it manually in LSPosed; do not expand the scope to all system apps.</string>
+    <string name="v2f_scope_android_system_note">android provides the fallback resolver UI, while system handles global query filtering in the system service. They cannot replace each other.</string>
+
+    <string name="v2f_scope_running_section">Running targets</string>
+    <string name="v2f_scope_no_running_targets">No runtime target was found. This does not necessarily mean the scope is wrong.</string>
+    <string name="v2f_scope_target_compatible">Running · compatible</string>
+    <string name="v2f_scope_target_outdated">Restart required · loaded hook is outside the compatible range</string>
+    <string name="v2f_scope_target_reloading">Reloading</string>
+    <string name="v2f_scope_target_failed">Load or reload failed</string>
+    <string name="v2f_scope_target_unknown">Status not reported</string>
+    <string name="v2f_scope_target_details">%1$s · version code %2$d</string>
+
+    <string name="v2f_scope_warnings_section">Detection warnings</string>
+
+    <string name="v2f_scope_actions_section">Scope actions</string>
+    <string name="v2f_scope_recheck">Re-check scope</string>
+    <string name="v2f_scope_request_missing">Request missing scope (%1$d)</string>
+    <string name="v2f_scope_requesting">Requesting authorization…</string>
+    <string name="v2f_scope_not_connected">LSPosed is not connected; enable the module first</string>
+    <string name="v2f_scope_scope_unknown">Authorization result is not available yet</string>
+    <string name="v2f_scope_no_recommended">No automatic scope recommended</string>
+    <string name="v2f_scope_recommended_granted">Recommended scope is authorized</string>
+    <string name="v2f_scope_requesting_hint">Waiting for LSPosed to confirm the requested scope. The page refreshes after approval.</string>
+    <string name="v2f_scope_request_failed">The scope request did not complete. Check LSPosed and try again.</string>
+</resources>
