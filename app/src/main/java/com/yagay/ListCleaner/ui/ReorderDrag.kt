@@ -38,28 +38,34 @@ internal fun Modifier.dragHandle(
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val stepPx = with(density) { DRAG_STEP.toPx() }
-    var accumulated by remember { mutableStateOf(0f) }
-    var currentIndex by remember(index) { mutableStateOf(index) }
+    // The gesture coroutine outlives recompositions: read the latest index, list size and
+    // callback through updated state, otherwise a reorder would keep calling the first
+    // composition's closure and every later move would be computed from a stale base.
+    val latestIndex by rememberUpdatedState(index)
+    val latestCount by rememberUpdatedState(itemCount)
+    val latestOnMove by rememberUpdatedState(onMove)
+    var currentIndex by remember { mutableStateOf(index) }
     return this
         .size(V2Theme.minTouchTarget)
-        .pointerInput(itemCount) {
+        .pointerInput(Unit) {
+            var accumulated = 0f
             detectDragGesturesAfterLongPress(
                 onDragStart = {
                     accumulated = 0f
-                    currentIndex = index
+                    currentIndex = latestIndex
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
                 onDrag = { change, dragAmount ->
                     change.consume()
                     accumulated += dragAmount.y
-                    while (accumulated > stepPx && currentIndex < itemCount - 1) {
+                    while (accumulated > stepPx && currentIndex < latestCount - 1) {
                         accumulated -= stepPx
-                        onMove(currentIndex, currentIndex + 1)
+                        latestOnMove(currentIndex, currentIndex + 1)
                         currentIndex += 1
                     }
                     while (accumulated < -stepPx && currentIndex > 0) {
                         accumulated += stepPx
-                        onMove(currentIndex, currentIndex - 1)
+                        latestOnMove(currentIndex, currentIndex - 1)
                         currentIndex -= 1
                     }
                 },

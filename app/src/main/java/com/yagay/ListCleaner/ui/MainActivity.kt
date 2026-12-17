@@ -1151,6 +1151,14 @@ private fun tileRows(
     val rank = tileOrder.withIndex().associate { it.value to it.index }
     return scan.items
         .filter { it.kind == CleanupKind.TILE }
+        .sortedWith(
+            compareBy(
+                { rank[it.component.flattenToString()] ?: Int.MAX_VALUE },
+                { it.owner.lowercase() },
+                { it.label.lowercase() },
+                { it.id },
+            )
+        )
         .map { item ->
             val flattened = item.component.flattenToString()
             ComponentRowUi(
