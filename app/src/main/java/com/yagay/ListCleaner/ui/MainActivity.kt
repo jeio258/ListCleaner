@@ -354,10 +354,15 @@ private fun ObjectFirstHost(
             onDiscard = { priorityDraft = null },
             onReload = { priorityDraft = null },
             onResetDefault = {
-                val current = state.priorities.apps[priorityKind].orEmpty()
-                if (current.isNotEmpty()) {
-                    priorityDraft = emptyList()
-                }
+                // Reset clears the whole category and persists immediately; staging an empty
+                // draft alone left the button doing nothing whenever the category was empty.
+                // The draft controller rejects the write when a locked App would move.
+                val ok = vm.applyPriorityDraft(
+                    priorityKind, priorityOrder, emptyList(),
+                    priorityBulkLockScope(priorityKind, null),
+                )
+                priorityDraft = null
+                if (!ok) priorityDraft = null
             },
         )
 
