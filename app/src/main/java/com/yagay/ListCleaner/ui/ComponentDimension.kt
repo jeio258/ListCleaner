@@ -58,7 +58,8 @@ data class ComponentItemUi(
 /**
  * Readable title of one component row. The platform label of a component is usually just
  * the app label, which repeats on every row of the same app; in that case the component's
- * own class name is the only field that actually says what the row is.
+ * own class name is the only field that actually says what the row is. A label that carries
+ * no letters or digits (for example the system egg tile ships "????") is not a name either.
  */
 internal fun componentReadableLabel(
     label: String,
@@ -69,7 +70,8 @@ internal fun componentReadableLabel(
     val raw = label.trim()
     val short = componentName.substringAfterLast('/').substringAfterLast('.')
         .ifBlank { componentName }
-    return if (raw.isEmpty() || raw == owner || raw == packageName) short else raw
+    val readable = raw.any { it.isLetterOrDigit() }
+    return if (!readable || raw == owner || raw == packageName) short else raw
 }
 
 /** Which kind the component dimension lists. ALL keeps every non-tile kind visible. */
