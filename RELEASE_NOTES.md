@@ -34,7 +34,9 @@ Xposed Hook compatibility: 72
 - **Component management:** Components moved from the App submenu to the Home "Components" tab (App cards → app component page), with kind/status filters, search, select-all and reset to default.
 - **Unified component row/list contract:** The three duplicated list pages (components / tiles / text) now share `ComponentListScreen` and `ComponentRowUi`; rows use an owner line, name line, tag line and trailing actions, so names and tags are no longer truncated.
 - **Manual pinning and unified helpers:** Removed all sort options and enums in favor of long-press pin/unpin on App cards; every global reset now requires confirmation; tile and text rename share one dialog; one shared long-press drag reorder implementation.
-- **Rules and priorities:** The priority page now shows configured entries with category switching, drag reorder and confirmed reset. `material-icons-extended` is loaded on demand; APK drops from 68.9 MB to about 36 MB (debug) / 5.2 MB (release).
+- **Rules and priorities:** The priority page now shows configured entries with category switching, drag reorder and confirmed reset; global and per-App text entries share order and name settings.
+- **Dead code and resource cleanup:** Removed about 114 obsolete files and more than 50 uncalled declarations, plus unused strings and imports; Chinese/English string keys are aligned at 641/641.
+- **Performance and size:** `material-icons-extended` is loaded on demand so the APK drops from 68.9 MB to about 36 MB (debug) / 5.2 MB (release); rule-scope indexing, catalog scan splitting and constant regexes further reduce work.
 - **Tests and docs:** All 474 unit tests pass; refreshed feature inventory, competitor analysis and UI design specs.
 
 ### Upgrade notes
