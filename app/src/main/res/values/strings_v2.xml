@@ -40,7 +40,6 @@
     <string name="v2_no_match_title">No app matches</string>
     <string name="v2_no_match_body">Clear the search or switch the filter to see every app.</string>
     <string name="v2_no_match_clear">Clear search and filter</string>
-    <string name="v2_space_default">Current space</string>
     <string name="v2_apply_pending">Apply %1$d</string>
     <string name="v2_undo_applied">Applied %1$d rule changes</string>
 </resources>

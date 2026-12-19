@@ -33,7 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.yagay.ListCleaner.BuildConfig
 import com.yagay.ListCleaner.R
 import com.yagay.ListCleaner.data.CleanupKind
@@ -213,6 +215,37 @@ private fun ObjectFirstHost(
     val diagnosticExport = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
     ) { uri -> uri?.let { vm.exportDiagnostics(it) } }
+    // Backup export needs the user-picked document, so the selection is remembered until the
+    // system file picker returns. Without this launcher the export action had nowhere to
+    // write the JSON and did nothing at all.
+    var backupExportSelection by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var backupExportIncludeRoot by remember { mutableStateOf(true) }
+    val backupExport = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val exported = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: error("Unable to create backup file")
+                        output.bufferedWriter().use { writer ->
+                            writer.write(
+                                vm.exportSpacesJson(backupExportSelection, backupExportIncludeRoot)
+                            )
+                        }
+                    }
+                }.isSuccess
+                android.widget.Toast.makeText(
+                    context,
+                    context.getString(
+                        if (exported) R.string.backup_exported else R.string.backup_export_failed
+                    ),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
     val fileCheck = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { vm.inspectFile(it) }
     }
@@ -268,8 +301,9 @@ private fun ObjectFirstHost(
     val effectiveSelected = state.selected + pending.filterValues { it }.keys -
         pending.filterValues { !it }.keys
 
-    val currentSpaceTitle = spaces.firstOrNull { it.userId == selectedSpace }?.title
-        ?: context.getString(R.string.v2_space_default)
+    val currentSpaceTitle = spaces.firstOrNull { it.userId == selectedSpace }
+        ?.let { context.getString(R.string.space_menu_item, it.title, it.userId) }
+        ?: context.getString(R.string.space_user_title, selectedSpace)
 
     // Back stack, outermost registered first so the innermost enabled handler wins.
     // 1) an opened app returns to the app list, 2) a global layer returns to the app list,
@@ -455,14 +489,32 @@ private fun ObjectFirstHost(
             selectedSpace = selectedSpace,
             spaces = spaces,
             onExport = { ids, includeRoot ->
-                vm.exportSpacesJson(ids, includeRoot)
+                backupExportSelection = ids
+                backupExportIncludeRoot = includeRoot
+                backupExport.launch("ListCleaner-spaces-backup.json")
             },
             onInspect = { content ->
                 pendingBackupContent = content
                 vm.inspectSpaceBackup(content)
             },
             onImport = { mapping ->
-                pendingBackupContent?.let { vm.importMappedSpaces(it, mapping) }
+                val content = pendingBackupContent
+                if (content != null) {
+                    scope.launch {
+                        val restored = runCatching {
+                            withContext(Dispatchers.IO) { vm.importMappedSpaces(content, mapping) }
+                        }.isSuccess
+                        if (restored) pendingBackupContent = null
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(
+                                if (restored) R.string.backup_restored
+                                else R.string.backup_restore_failed
+                            ),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
             },
             onBack = { globalLayer = GlobalLayer.NONE },
         )

@@ -151,7 +151,7 @@ private fun SpaceCard(
         ) {
             Column(Modifier.weight(1f)) {
                 AdaptiveText(
-                    space.title,
+                    stringResource(R.string.space_menu_item, space.title, space.userId),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

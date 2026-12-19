@@ -204,7 +204,11 @@ fun BackupScreen(
                             },
                         )
                         AdaptiveText(
-                            space.title,
+                            stringResource(
+                                R.string.backup_spaces_space_label,
+                                space.title,
+                                space.userId,
+                            ),
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
@@ -327,7 +331,11 @@ fun BackupScreen(
                                     if (targetSpace != null) {
                                         stringResource(
                                             R.string.v2d_backup_target_selected,
-                                            targetSpace.title,
+                                            stringResource(
+                                                R.string.backup_spaces_space_label,
+                                                targetSpace.title,
+                                                targetSpace.userId,
+                                            ),
                                         )
                                     } else {
                                         stringResource(R.string.backup_spaces_skip)
@@ -437,7 +445,11 @@ private fun TargetPickerDialog(
                     color = MaterialTheme.colorScheme.surface,
                 ) {
                     AdaptiveText(
-                        space.title,
+                        stringResource(
+                            R.string.backup_spaces_space_label,
+                            space.title,
+                            space.userId,
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = V2Theme.Sizes.rowHeight)
