@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import com.yagay.ListCleaner.domain.IntentKind
 import com.yagay.ListCleaner.domain.entryGroup
 import com.yagay.ListCleaner.domain.isSelectableEntryKind
 import com.yagay.ListCleaner.domain.supportsPriorityEditing
+import com.yagay.ListCleaner.ui.AdaptiveAlertDialog
 import com.yagay.ListCleaner.ui.AdaptiveIcon
 import com.yagay.ListCleaner.ui.AdaptiveIconButton
 import com.yagay.ListCleaner.ui.AdaptiveText
@@ -113,6 +115,11 @@ fun EntryDimension(
     val expandedClasses = rememberV2bExpandedKeys()
     val listState = rememberLazyListState()
     var priorityTarget by remember { mutableStateOf<PriorityRankTarget?>(null) }
+    // The list view filter is independent from the space-wide cleanup mode: the default
+    // lists every entry so any row can be ticked, while the cleanup mode only decides how
+    // the ticked set is applied to system menus.
+    var viewFilter by rememberSaveable { mutableStateOf(UiFilter.ALL) }
+    var pendingMode by remember { mutableStateOf<DisplayMode?>(null) }
     if (grouped.isEmpty()) {
         V2bEmptyState(stringResource(R.string.v2b_entry_empty), modifier)
         return
@@ -120,10 +127,16 @@ fun EntryDimension(
 
     val visibleGroups = EntryGroup.entries.mapNotNull { group ->
         val groupItems = grouped[group].orEmpty()
-        val items = groupItems.filter {
+        val items = groupItems.filter { candidate ->
+            val rule = candidate.rule
             // The view follows applied rules only: a staged tick stays in place until the
             // batch is confirmed, so the secondary confirmation is never bypassed.
-            displayMode.includesSelected(it.rule in committed)
+            when (viewFilter) {
+                UiFilter.ALL -> true
+                UiFilter.SHOW_SELECTED -> rule in committed
+                UiFilter.HIDE_SELECTED -> rule !in committed
+                UiFilter.LOCKED -> rule.id in lockedKeys
+            }
         }
         if (items.isEmpty()) null else group to items
     }
@@ -151,13 +164,14 @@ fun EntryDimension(
         ),
         verticalArrangement = Arrangement.spacedBy(V2Theme.Spacing.sm),
     ) {
-        if (onDisplayModeChange != null) {
-            item(key = "v2g_display_mode") {
-                V2gDisplayModeBar(
-                    displayMode = displayMode,
-                    onDisplayModeChange = onDisplayModeChange,
-                    selectedCount = selectedTotal,
-                    totalCount = selectableTotal,
+        item(key = "v2g_entry_actions") {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                V2gEntryActionBar(
+                    viewFilter = viewFilter,
+                    onViewFilterChange = { viewFilter = it },
                     allVisibleSelected = allVisibleSelected,
                     selectAllEnabled = selectableVisibleEntries.isNotEmpty(),
                     onSelectAll = {
@@ -170,6 +184,14 @@ fun EntryDimension(
                     },
                     onResetDefault = onResetDefault,
                 )
+                if (onDisplayModeChange != null) {
+                    V2gCleanupModeBar(
+                        displayMode = displayMode,
+                        onRequestModeChange = { pendingMode = it },
+                        selectedCount = selectedTotal,
+                        totalCount = selectableTotal,
+                    )
+                }
             }
         }
         if (visibleGroups.isEmpty()) {
@@ -235,41 +257,121 @@ fun EntryDimension(
             },
         )
     }
+
+    pendingMode?.let { target ->
+        AdaptiveAlertDialog(
+            onDismissRequest = { pendingMode = null },
+            title = {
+                AdaptiveText(
+                    text = stringResource(R.string.v2g_display_mode_confirm_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            },
+            text = {
+                AdaptiveText(
+                    text = stringResource(R.string.v2g_display_mode_confirm_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            dismissButton = {
+                AdaptiveTextButton(onClick = { pendingMode = null }) {
+                    AdaptiveText(stringResource(R.string.common_cancel))
+                }
+            },
+            confirmButton = {
+                AdaptiveTextButton(
+                    onClick = {
+                        pendingMode = null
+                        onDisplayModeChange?.invoke(target)
+                    },
+                ) {
+                    AdaptiveText(stringResource(R.string.common_ok))
+                }
+            },
+        )
+    }
 }
 
 /** Identifies the row whose long-press opened the priority rank picker. */
 private data class PriorityRankTarget(val kind: IntentKind, val packageName: String)
 
-private fun DisplayMode.includesSelected(isSelected: Boolean): Boolean = when (this) {
-    DisplayMode.HIDE_SELECTED -> isSelected
-    DisplayMode.SHOW_SELECTED -> !isSelected
-    DisplayMode.SHOW_ALL -> true
-}
+/** View filter wording of the entry list: hidden entries are the applied selected rules. */
+@Composable
+private fun entryFilterLabel(filter: UiFilter): String = stringResource(
+    when (filter) {
+        UiFilter.ALL -> R.string.v2_filter_all
+        UiFilter.SHOW_SELECTED -> R.string.v2_filter_hidden
+        UiFilter.HIDE_SELECTED -> R.string.v2_filter_visible
+        UiFilter.LOCKED -> R.string.filter_locked
+    }
+)
 
 /**
- * Cleanup display mode selector: Hide, Show, or Show all.
- *
- * The three chips name the rule directly — Hide means the ticked entries are hidden, Show means
- * only the unticked entries are shown, Show all means nothing is hidden. The summary under them
- * spells out the direction so the words are never read as the opposite of what the row does.
- * A single Select all / Deselect all action is pinned at the right of the chip row and covers
- * the selectable entries currently listed by the active view.
+ * Per-app entry actions: the view filter chips, the two-state select-all action and the
+ * reset chip share one horizontal row. The view filter only changes which rows are listed;
+ * it never changes the space-wide cleanup mode.
  */
 @Composable
-private fun V2gDisplayModeBar(
-    displayMode: DisplayMode,
-    onDisplayModeChange: (DisplayMode) -> Unit,
-    selectedCount: Int,
-    totalCount: Int,
+private fun V2gEntryActionBar(
+    viewFilter: UiFilter,
+    onViewFilterChange: (UiFilter) -> Unit,
     allVisibleSelected: Boolean,
     selectAllEnabled: Boolean,
     onSelectAll: () -> Unit,
     onResetDefault: (() -> Unit)?,
 ) {
     val colors = V2Theme.colors()
+    val trailing: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AdaptiveTextButton(
+                onClick = onSelectAll,
+                modifier = Modifier.heightIn(min = V2Theme.minTouchTarget),
+                enabled = selectAllEnabled,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+            ) {
+                AdaptiveText(
+                    text = stringResource(
+                        if (allVisibleSelected) R.string.v2q_deselect_all
+                        else R.string.v2q_select_all
+                    ),
+                    fontSize = V2Theme.Type.micro,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selectAllEnabled) colors.accent else colors.textSecondary,
+                    maxLines = 1,
+                )
+            }
+            onResetDefault?.let { reset ->
+                ResetDefaultAction(
+                    confirmRes = R.string.v2q_entry_reset_confirm,
+                    onConfirm = reset,
+                )
+            }
+        }
+    }
+    ComponentFilterRow(
+        filter = viewFilter,
+        onFilterChange = onViewFilterChange,
+        trailing = trailing,
+        labelOf = { entryFilterLabel(it) },
+    )
+}
+
+/**
+ * Space-wide cleanup mode. The three modes are named by their effect on system menus:
+ * Hide selected hides the ticked entries, Show selected only shows just the ticked entries
+ * and Show all hides nothing. Changing it is confirmed because it applies to every app of
+ * the current Android user space.
+ */
+@Composable
+private fun V2gCleanupModeBar(
+    displayMode: DisplayMode,
+    onRequestModeChange: (DisplayMode) -> Unit,
+    selectedCount: Int,
+    totalCount: Int,
+) {
+    val colors = V2Theme.colors()
     val affectedCount = when (displayMode) {
-        DisplayMode.HIDE_SELECTED -> selectedCount
-        DisplayMode.SHOW_SELECTED -> (totalCount - selectedCount).coerceAtLeast(0)
+        DisplayMode.HIDE_SELECTED, DisplayMode.SHOW_SELECTED -> selectedCount
         DisplayMode.SHOW_ALL -> totalCount
     }
     val hintRes = when (displayMode) {
@@ -277,56 +379,31 @@ private fun V2gDisplayModeBar(
         DisplayMode.SHOW_SELECTED -> R.string.v2g_display_show_hint
         DisplayMode.SHOW_ALL -> R.string.v2g_display_all_hint
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        AdaptiveText(
+            text = stringResource(R.string.v2g_display_mode_label),
+            fontSize = V2Theme.Type.micro,
+            color = colors.textSecondary,
+            maxLines = 1,
+        )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DisplayMode.entries.forEach { candidate ->
-                    V2Chip(
-                        selected = candidate == displayMode,
-                        onClick = { onDisplayModeChange(candidate) },
-                    ) {
-                        AdaptiveText(
-                            text = stringResource(candidate.displayModeLabelRes()),
-                            fontSize = V2Theme.Type.micro,
-                            color = if (candidate == displayMode) colors.accent else colors.textSecondary,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AdaptiveTextButton(
-                    onClick = onSelectAll,
-                    modifier = Modifier.heightIn(min = V2Theme.minTouchTarget),
-                    enabled = selectAllEnabled,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+            DisplayMode.entries.forEach { candidate ->
+                V2Chip(
+                    selected = candidate == displayMode,
+                    onClick = { if (candidate != displayMode) onRequestModeChange(candidate) },
                 ) {
                     AdaptiveText(
-                        text = stringResource(
-                            if (allVisibleSelected) R.string.v2q_deselect_all
-                            else R.string.v2q_select_all
-                        ),
+                        text = stringResource(candidate.displayModeLabelRes()),
                         fontSize = V2Theme.Type.micro,
-                        fontWeight = FontWeight.Medium,
-                        color = if (selectAllEnabled) colors.accent else colors.textSecondary,
+                        color = if (candidate == displayMode) colors.accent else colors.textSecondary,
                         maxLines = 1,
-                    )
-                }
-                onResetDefault?.let { reset ->
-                    ResetDefaultAction(
-                        confirmRes = R.string.v2q_entry_reset_confirm,
-                        onConfirm = reset,
                     )
                 }
             }
@@ -335,7 +412,7 @@ private fun V2gDisplayModeBar(
             text = stringResource(hintRes, affectedCount),
             fontSize = V2Theme.Type.micro,
             color = colors.textSecondary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
