@@ -159,7 +159,7 @@
 | 95 | 域名专用/继承规则勾选 | 给某域名单独配规则，未配则继承通用 | `vm.toggleBrowserHost`、`selectBrowserHostRules`、`deselectBrowserHostRules` | MainTabs.kt:288-316 | 否 |
 | 96 | 域名管理对话框（添加/删除，≤64） | 手动增删要管理的域名 | `BrowserHostDialog`、`vm.setBrowserHosts` | BrowserHostFilterRow.kt:153-238 | 否 |
 | 97 | 域名排序编辑 | 单独设某域名下 App 的顺序 | `vm.applyBrowserHostPriorityDraft` | MainViewModel.kt:902 | 否 |
-| 98 | 域名自动发现（App Link 域名） | 自动发现系统声明支持 App Link 的域名 | `availableDeepLinkHosts` | CandidateGrouping.kt:208-221 | 否 |
+| 98 | 域名自动发现（App Link 域名） | 自动发现系统声明支持 App Link 的域名（V2 无域名 UI，辅助函数已移除） | 已移除 | — | 否 |
 
 ## 十一、MIME 分域（Open 预设 / Direct Share 类型）
 
