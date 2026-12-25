@@ -1,6 +1,5 @@
 package com.yagay.ListCleaner.data
 
-
 /** A published ShortcutInfo is not a disableable Android component. */
 internal data class PublishedShortcut(
     val userId: Int,
@@ -22,11 +21,3 @@ internal data class ShortcutDiscoveryResult(
     val detail: String = "",
     val observedAt: Long = System.currentTimeMillis()
 )
-internal fun interface ShortcutQueryTransport {
-    fun query(): ShortcutDiscoveryResult
-}
-
-/**
- * Public API transport. Does not claim launcher identity or change the HOME role.
- * Privileged transports must enforce caller authorization before returning data.
- */

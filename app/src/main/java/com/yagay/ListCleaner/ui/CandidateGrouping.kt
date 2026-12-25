@@ -5,7 +5,6 @@ import com.yagay.ListCleaner.domain.AppType
 import com.yagay.ListCleaner.domain.ComponentCandidate
 import com.yagay.ListCleaner.domain.ComponentRule
 import com.yagay.ListCleaner.domain.IntentKind
-import com.yagay.ListCleaner.domain.normalizeBrowserHost
 
 data class AppGroup(
     val packageName: String,
@@ -165,19 +164,4 @@ fun retainConfiguredCandidates(
             unavailable = true
         )
     }
-}
-
-internal fun availableDeepLinkHosts(
-    configuredHosts: Set<String>,
-    discoveredHosts: Set<String>,
-    candidates: List<ComponentCandidate>
-): Set<String> {
-    val normalizedDiscovered = discoveredHosts.mapNotNull(::normalizeBrowserHost).toSet()
-    val matched = candidates.asSequence()
-        .filter { it.rule.kind == IntentKind.DEEP_LINK && it.isCatalogCandidate }
-        .flatMap { it.browserHosts.asSequence() }
-        .mapNotNull(::normalizeBrowserHost)
-        .filter { it in normalizedDiscovered }
-        .toSet()
-    return configuredHosts.mapNotNull(::normalizeBrowserHost).toSet() + matched
 }
