@@ -2,7 +2,6 @@ package com.yagay.ListCleaner.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,16 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.yagay.ListCleaner.R
 import com.yagay.ListCleaner.ui.AdaptiveAlertDialog
 import com.yagay.ListCleaner.ui.AdaptiveBackButton
-import com.yagay.ListCleaner.ui.AdaptiveFilterChip
-import com.yagay.ListCleaner.ui.AdaptiveSwitch
 import com.yagay.ListCleaner.ui.AdaptiveText
 import com.yagay.ListCleaner.ui.AdaptiveTextButton
 import com.yagay.ListCleaner.ui.UiAppearanceStore
@@ -158,17 +153,17 @@ internal fun SettingsScreen(
                     labelRes = ::proactiveModeLabelRes,
                     onSelect = { mode -> update { it.copy(proactiveScanMode = mode) } },
                 )
-                SettingsSwitchRow(
+                AdaptiveSwitchRow(
                     title = stringResource(R.string.lc_proactive_direct_share),
                     checked = prefs.proactiveDirectShare,
                     onCheckedChange = { on -> update { it.copy(proactiveDirectShare = on) } },
                 )
-                SettingsSwitchRow(
+                AdaptiveSwitchRow(
                     title = stringResource(R.string.lc_proactive_shortcuts),
                     checked = prefs.proactiveShortcutItems,
                     onCheckedChange = { on -> update { it.copy(proactiveShortcutItems = on) } },
                 )
-                SettingsSwitchRow(
+                AdaptiveSwitchRow(
                     title = stringResource(R.string.lc_app_link_enrichment),
                     checked = prefs.appLinkEnrichment,
                     onCheckedChange = { on -> update { it.copy(appLinkEnrichment = on) } },
@@ -195,7 +190,7 @@ internal fun SettingsScreen(
                     labelRes = ::appTypeLabelRes,
                     onSelect = { type -> update { it.copy(defaultAppType = type) } },
                 )
-                SettingsSwitchRow(
+                AdaptiveSwitchRow(
                     title = stringResource(R.string.settings_remember_filters),
                     checked = prefs.rememberFilters,
                     onCheckedChange = { on -> update { it.copy(rememberFilters = on) } },
@@ -213,47 +208,5 @@ internal fun SettingsScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun OptionChips(
-    options: List<Any>,
-    selected: Any,
-    labelRes: (Any) -> Int,
-    onSelect: (Any) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        options.forEach { option ->
-            AdaptiveFilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                label = { AdaptiveText(stringResource(labelRes(option))) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun SettingsSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        AdaptiveText(
-            title,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        AdaptiveSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

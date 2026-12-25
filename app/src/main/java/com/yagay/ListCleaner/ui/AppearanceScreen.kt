@@ -1,12 +1,9 @@
 package com.yagay.ListCleaner.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,15 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.yagay.ListCleaner.R
 import com.yagay.ListCleaner.ui.AdaptiveBackButton
-import com.yagay.ListCleaner.ui.AdaptiveFilterChip
 import com.yagay.ListCleaner.ui.AdaptiveOutlinedTextField
-import com.yagay.ListCleaner.ui.AdaptiveSwitch
 import com.yagay.ListCleaner.ui.AdaptiveText
 import com.yagay.ListCleaner.ui.UiAccent
 import com.yagay.ListCleaner.ui.UiAppearanceStore
@@ -171,58 +165,17 @@ internal fun AppearanceScreen(
 
             V2cCard {
                 V2cSectionTitle(stringResource(R.string.v2d_appearance_list_section))
-                ToggleRow(
+                AdaptiveSwitchRow(
                     title = stringResource(R.string.v2d_appearance_show_icons),
                     checked = prefs.showAppIcons,
                     onCheckedChange = { show -> updatePrefs { it.copy(showAppIcons = show) } },
                 )
-                ToggleRow(
+                AdaptiveSwitchRow(
                     title = stringResource(R.string.v2d_appearance_show_packages),
                     checked = prefs.showPackageNames,
                     onCheckedChange = { show -> updatePrefs { it.copy(showPackageNames = show) } },
                 )
             }
         }
-    }
-}
-
-@Composable
-internal fun <T> OptionChips(
-    options: List<T>,
-    selected: T,
-    labelRes: (T) -> Int,
-    onSelect: (T) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs),
-    ) {
-        options.forEach { option ->
-            AdaptiveFilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                label = { AdaptiveText(stringResource(labelRes(option))) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun ToggleRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = V2Theme.Sizes.rowHeight),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs),
-    ) {
-        AdaptiveText(
-            title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        AdaptiveSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

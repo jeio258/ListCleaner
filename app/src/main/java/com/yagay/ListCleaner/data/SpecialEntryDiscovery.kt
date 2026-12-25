@@ -22,6 +22,7 @@ import com.yagay.ListCleaner.domain.DirectShareTypeRules
 import com.yagay.ListCleaner.domain.ComponentCandidate
 import com.yagay.ListCleaner.domain.ComponentRule
 import com.yagay.ListCleaner.domain.IntentKind
+import com.yagay.ListCleaner.domain.NfcPaymentAidGroup
 import com.yagay.ListCleaner.domain.OBSERVABLE_ENTRY_KINDS
 import com.yagay.ListCleaner.domain.ObservedEntryProtocol
 import com.yagay.ListCleaner.domain.ObservedEntryRecord
@@ -413,13 +414,14 @@ internal class SpecialEntryDiscovery(private val context: Context) {
     private fun nfcPaymentFallback(): List<ComponentCandidate> {
         val definitions = SYSTEM_SERVICE_ENTRY_DEFINITIONS.filter { it.kind == IntentKind.NFC_HCE }
         return definitions.flatMap { definition ->
-            val onHost = definition.action == NFC_HOST_ACTION
             runCatching { pm.queryIntentServices(Intent(definition.action), PackageManager.GET_META_DATA) }
                 .getOrDefault(emptyList())
                 .mapNotNull { resolved ->
                     val service = resolved.serviceInfo ?: return@mapNotNull null
                     val app = service.applicationInfo ?: return@mapNotNull null
-                    if (!definition.acceptsPermission(service.permission) || !hasStaticPaymentAidGroup(service, onHost)) {
+                    if (!definition.acceptsPermission(service.permission) ||
+                        !NfcPaymentAidGroup.hasPaymentCategory(pm, service, definition.action)
+                    ) {
                         return@mapNotNull null
                     }
                     val rule = ComponentRule(IntentKind.NFC_HCE, service.packageName, service.name)
@@ -436,22 +438,6 @@ internal class SpecialEntryDiscovery(private val context: Context) {
                 }
         }
     }
-
-    private fun hasStaticPaymentAidGroup(service: ServiceInfo, onHost: Boolean): Boolean = runCatching {
-        val metadata = if (onHost) NFC_HOST_META else NFC_OFFHOST_META
-        service.loadXmlMetaData(pm, metadata)?.use { parser ->
-            var type = parser.eventType
-            while (type != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
-                if (type == org.xmlpull.v1.XmlPullParser.START_TAG && parser.name == "aid-group") {
-                    val category = parser.getAttributeValue(ANDROID_NS, "category")
-                        ?: parser.getAttributeValue(null, "category")
-                    if (category == NFC_PAYMENT_CATEGORY) return@use true
-                }
-                type = parser.next()
-            }
-            false
-        } ?: false
-    }.getOrDefault(false)
 
     /** PM is the actual authority for these categories on AOSP. */
     private fun packageManagerAuthoritativeServiceEntries(): List<ComponentCandidate> =
@@ -636,11 +622,6 @@ internal class SpecialEntryDiscovery(private val context: Context) {
             "com.android.providers.media.permission.MANAGE_CLOUD_MEDIA_PROVIDERS"
         const val ACCESSIBILITY_SHORTCUT_META = "android.accessibilityshortcut.target"
         const val ACCESSIBILITY_SHORTCUT_TAG = "accessibility-shortcut-target"
-        const val NFC_HOST_ACTION = "android.nfc.cardemulation.action.HOST_APDU_SERVICE"
-        const val NFC_HOST_META = "android.nfc.cardemulation.host_apdu_service"
-        const val NFC_OFFHOST_META = "android.nfc.cardemulation.off_host_apdu_service"
-        const val NFC_PAYMENT_CATEGORY = "payment"
-        const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
         const val ROOT_OUTPUT_LIMIT = 256 * 1024
         const val ROOT_TIMEOUT_SECONDS = 5L
         val VPN_APP_OPS = listOf("ACTIVATE_VPN", "ACTIVATE_PLATFORM_VPN")

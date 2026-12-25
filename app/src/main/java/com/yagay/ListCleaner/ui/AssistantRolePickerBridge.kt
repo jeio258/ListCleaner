@@ -1,7 +1,7 @@
 package com.yagay.ListCleaner.ui
 
 /**
- * Pure protocol for the system assistant ROLE_ASSISTANT picker.
+ * Pure protocol for the system role picker shared by Assistant and the other default-app roles.
  *
  * AOSP Settings routes its "Default digital assistant app" preference to
  * PermissionController's exported DefaultAppActivity (MANAGE_DEFAULT_APP).
@@ -57,9 +57,11 @@ internal object AssistantRolePickerBridge {
         userId: Int, component: String, roleName: String = ROLE,
     ): String {
         require(userId >= 0)
-        require(componentPattern.matchEntire(component) != null)
-        require(component.substringBefore('/').contains("permission", ignoreCase = true))
-        require(component.substringAfter('/').substringAfterLast('.')
+        val normalized = normalizeComponent(component)
+        require(normalized != null)
+        val pkg = normalized.substringBefore('/')
+        require(pkg.contains("permission", ignoreCase = true))
+        require(normalized.substringAfter('/').substringAfterLast('.')
             .equals("DefaultAppActivity", ignoreCase = true))
         require(roleName in setOf(
             "android.app.role.ASSISTANT", "android.app.role.BROWSER",
@@ -69,6 +71,14 @@ internal object AssistantRolePickerBridge {
             " -a $ACTION -c $CATEGORY --es $ROLE_EXTRA $roleName"
     }
 
+    /** Expands a short activity name (`pkg/.Class`) into its exact component identity. */
+    internal fun normalizeComponent(component: String): String? {
+        val match = componentPattern.matchEntire(component) ?: return null
+        val pkg = match.groupValues[1]
+        val cls = match.groupValues[2]
+        return "$pkg/" + if (cls.startsWith('.')) pkg + cls else cls
+    }
+
     internal fun launchAccepted(output: String, component: String): Boolean {
         if (!output.contains("Status: ok", ignoreCase = true)) return false
         if (listOf("Error:", "Error type", "Permission Denial", "SecurityException",
@@ -76,28 +86,37 @@ internal object AssistantRolePickerBridge {
                 output.contains(it, ignoreCase = true)
             }) return false
         // Activity manager can normalize short class names into fully-qualified names.
-        val pkg = component.substringBefore('/')
-        return output.lineSequence().any {
-            it.trim().startsWith("Activity: ") &&
-                it.substringAfter("Activity: ").trim().startsWith("$pkg/")
-        }
+        val expected = normalizeComponent(component) ?: return false
+        return output.lineSequence()
+            .filter { it.trim().startsWith("Activity: ") }
+            .mapNotNull { line ->
+                componentPattern.find(line.substringAfter("Activity: "))?.value
+            }
+            .any { normalizeComponent(it) == expected }
     }
 
     /**
      * A successful am start -W is not proof that the requested UI survived an
-     * OEM redirect. The foreground Activity must still belong to the picker.
+     * OEM redirect. The resumed Activity must still match the requested component.
      */
-    internal fun foregroundPackage(dumpsys: String): String? {
-        val line = dumpsys.lineSequence().firstOrNull {
-            it.contains("topResumedActivity=") ||
-                it.contains("mResumedActivity:") ||
+    internal fun foregroundComponent(dumpsys: String): String? {
+        val lines = dumpsys.lineSequence().filter {
+            it.contains("topResumedActivity=") || it.contains("mResumedActivity:") ||
                 it.contains("ResumedActivity:")
-        } ?: return null
-        return componentPattern.find(line)?.groupValues?.get(1)
+        }
+        // Prefer the top-resumed Activity; only use old Android field names
+        // when the modern field is unavailable.
+        val preferred = lines.firstOrNull { it.contains("topResumedActivity=") }
+            ?: lines.firstOrNull()
+        return preferred?.let { componentPattern.find(it)?.value }
     }
 
+    internal fun foregroundPackage(dumpsys: String): String? =
+        foregroundComponent(dumpsys)?.substringBefore('/')
+
     internal fun foregroundMatches(dumpsys: String, component: String): Boolean {
-        val pkg = foregroundPackage(dumpsys) ?: return false
-        return pkg == component.substringBefore('/')
+        val expected = normalizeComponent(component) ?: return false
+        val actual = normalizeComponent(foregroundComponent(dumpsys).orEmpty()) ?: return false
+        return actual == expected
     }
 }

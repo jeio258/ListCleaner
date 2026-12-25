@@ -344,22 +344,15 @@ private fun ComponentRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (dragRes != null && onMove != null) {
-                Box(
-                    modifier = Modifier.dragHandle(
-                        index = index,
-                        itemCount = itemCount,
-                        enabled = !locked,
-                        onMove = onMove,
-                    ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AdaptiveIcon(
-                        Icons.Rounded.DragHandle,
-                        contentDescription = stringResource(dragRes),
-                        modifier = Modifier.size(18.dp),
-                        tint = colors.textSecondary,
-                    )
-                }
+                ReorderHandle(
+                    index = index,
+                    itemCount = itemCount,
+                    enabled = !locked,
+                    onMove = onMove,
+                    contentDescriptionRes = dragRes,
+                    iconSize = 18.dp,
+                    tint = colors.textSecondary,
+                )
             }
             if (selectable) {
                 Box(

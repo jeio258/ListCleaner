@@ -31,7 +31,6 @@ import com.yagay.ListCleaner.ui.AdaptiveIcon
 import com.yagay.ListCleaner.ui.AdaptiveIconButton
 import com.yagay.ListCleaner.ui.AdaptiveText
 import com.yagay.ListCleaner.ui.AdaptiveTriStateCheckbox
-import com.yagay.ListCleaner.ui.DragHandle
 import com.yagay.ListCleaner.ui.LockOpen
 import com.yagay.ListCleaner.ui.NoteAdd
 import com.yagay.ListCleaner.ui.V2Chip
@@ -72,11 +71,11 @@ internal fun TextDimension(
     onMove: (fromVisible: Int, toVisible: Int) -> Unit,
     filter: UiFilter,
     onFilterChange: (UiFilter) -> Unit,
+    modifier: Modifier = Modifier,
     lockedKeys: Set<String> = emptySet(),
     onLockToggle: ((ComponentRule, Boolean) -> Unit)? = null,
     onResetDefault: (() -> Unit)? = null,
     busy: Boolean = false,
-    modifier: Modifier = Modifier,
 ) {
     val expandedClasses = rememberV2bExpandedKeys()
     val visible = entries.filter { candidate ->
@@ -154,12 +153,9 @@ internal fun TextDimension(
                 locked = locked,
                 busy = busy,
                 classExpanded = rule.id in expandedClasses.value,
-                dragModifier = Modifier.dragHandle(
-                    index = index,
-                    itemCount = visible.size,
-                    enabled = !locked,
-                    onMove = { from, to -> onMove(from, to) },
-                ),
+                index = index,
+                itemCount = visible.size,
+                onMove = onMove,
                 onCheckedChange = { onToggle(rule, it) },
                 onToggleClass = {
                     expandedClasses.value = expandedClasses.value.toggle(rule.id)
@@ -261,7 +257,9 @@ private fun V2qTextRow(
     locked: Boolean,
     busy: Boolean,
     classExpanded: Boolean,
-    dragModifier: Modifier,
+    index: Int,
+    itemCount: Int,
+    onMove: (from: Int, to: Int) -> Unit,
     onCheckedChange: (Boolean) -> Unit,
     onToggleClass: () -> Unit,
     onRename: () -> Unit,
@@ -280,14 +278,14 @@ private fun V2qTextRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(modifier = dragModifier, contentAlignment = Alignment.Center) {
-                AdaptiveIcon(
-                    Icons.Rounded.DragHandle,
-                    stringResource(R.string.v2q_priority_drag_handle),
-                    Modifier.size(V2Theme.Sizes.iconSize),
-                    colors.textSecondary,
-                )
-            }
+            ReorderHandle(
+                index = index,
+                itemCount = itemCount,
+                enabled = !locked,
+                onMove = onMove,
+                contentDescriptionRes = R.string.v2q_priority_drag_handle,
+                tint = colors.textSecondary,
+            )
             AdaptiveTriStateCheckbox(
                 state = if (checked) ToggleableState.On else ToggleableState.Off,
                 onClick = if (selectable) {

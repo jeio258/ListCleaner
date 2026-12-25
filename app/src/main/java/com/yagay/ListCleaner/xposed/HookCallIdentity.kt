@@ -1,5 +1,7 @@
 package com.yagay.ListCleaner.xposed
 
+import java.io.File
+
 /**
  * Reflection-layout helpers for system_server hooks.
  *
@@ -8,6 +10,19 @@ package com.yagay.ListCleaner.xposed
  * so hooks prefer the explicit argument whenever a known signature exposes one.
  */
 internal object HookCallIdentity {
+    /** Best-effort /proc process name used only for diagnostic attribution, never for policy. */
+    fun callerProcessName(pid: Int): String? {
+        if (pid <= 0) return null
+        return runCatching {
+            File("/proc/$pid/cmdline").inputStream().use { input ->
+                val buffer = ByteArray(256)
+                val count = input.read(buffer)
+                if (count <= 0) null else String(buffer, 0, count)
+                    .substringBefore('\u0000').trim().ifBlank { null }
+            }
+        }.getOrNull()
+    }
+
     /** A package query's target is never inferred from Binder UID: cross-user queries exist. */
     data class QueryUserContext(
         val callerUid: Int,

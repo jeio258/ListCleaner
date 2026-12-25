@@ -3,7 +3,6 @@ package com.yagay.ListCleaner.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,7 +42,6 @@ import com.yagay.ListCleaner.ui.AdaptiveText
 import com.yagay.ListCleaner.ui.AdaptiveTextButton
 import com.yagay.ListCleaner.ui.ArrowDownward
 import com.yagay.ListCleaner.ui.ArrowUpward
-import com.yagay.ListCleaner.ui.DragHandle
 import com.yagay.ListCleaner.ui.V2Chip
 import com.yagay.ListCleaner.ui.V2Theme
 
@@ -254,12 +252,9 @@ fun PriorityScreen(
                             onMoveUp = { upTarget?.let { onMove(index, it) } },
                             onMoveDown = { downTarget?.let { onMove(index, it) } },
                             onRemove = { onRemove(app.packageName) },
-                            dragModifier = Modifier.dragHandle(
-                                index = index,
-                                itemCount = selectedApps.size,
-                                enabled = selectedApps.size > 1,
-                                onMove = { from, to -> onMove(from, to) },
-                            ),
+                            index = index,
+                            itemCount = size,
+                            onMove = onMove,
                         )
                         AdaptiveHorizontalDivider(
                             modifier = Modifier.padding(horizontal = V2Theme.Spacing.md)
@@ -280,7 +275,9 @@ private fun PriorityAppRow(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
-    dragModifier: Modifier = Modifier,
+    index: Int,
+    itemCount: Int,
+    onMove: (from: Int, to: Int) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -290,14 +287,13 @@ private fun PriorityAppRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs)
     ) {
-        Box(modifier = dragModifier, contentAlignment = Alignment.Center) {
-            AdaptiveIcon(
-                Icons.Rounded.DragHandle,
-                contentDescription = stringResource(R.string.v2q_priority_drag_handle),
-                modifier = Modifier.size(V2Theme.Sizes.iconSize),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        ReorderHandle(
+            index = index,
+            itemCount = itemCount,
+            enabled = itemCount > 1,
+            onMove = onMove,
+            contentDescriptionRes = R.string.v2q_priority_drag_handle,
+        )
         AdaptiveText(
             stringResource(R.string.v2c_priority_rank, rank),
             style = MaterialTheme.typography.labelMedium,

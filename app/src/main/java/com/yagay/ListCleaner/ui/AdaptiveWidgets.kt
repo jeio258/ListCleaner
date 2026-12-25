@@ -1,6 +1,7 @@
 package com.yagay.ListCleaner.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import com.yagay.ListCleaner.R
@@ -217,3 +219,46 @@ internal fun AdaptiveCheckbox(
     enabled: Boolean = true
 ) = Checkbox(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
 
+/** One labelled switch row shared by the settings and appearance pages. */
+@Composable
+internal fun AdaptiveSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = V2Theme.Sizes.rowHeight),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        AdaptiveText(
+            title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        AdaptiveSwitch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/** One single-choice chip row shared by settings and appearance pages. */
+@Composable
+internal fun <T> OptionChips(
+    options: List<T>,
+    selected: T,
+    labelRes: (T) -> Int,
+    onSelect: (T) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs),
+    ) {
+        options.forEach { option ->
+            AdaptiveFilterChip(
+                selected = option == selected,
+                onClick = { onSelect(option) },
+                label = { AdaptiveText(stringResource(labelRes(option))) },
+            )
+        }
+    }
+}

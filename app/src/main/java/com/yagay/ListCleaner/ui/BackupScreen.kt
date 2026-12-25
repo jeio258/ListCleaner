@@ -1,7 +1,5 @@
 package com.yagay.ListCleaner.ui
 
-import android.content.Context
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -31,12 +29,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yagay.ListCleaner.R
-import com.yagay.ListCleaner.data.RuleRepository
+import com.yagay.ListCleaner.data.BackupTooLargeException
 import com.yagay.ListCleaner.data.SpaceBackupInspection
+import com.yagay.ListCleaner.data.readBackupText
 import com.yagay.ListCleaner.data.UserSpace
 import com.yagay.ListCleaner.ui.AdaptiveBackButton
 import com.yagay.ListCleaner.ui.AdaptiveCheckbox
@@ -50,27 +50,6 @@ import com.yagay.ListCleaner.ui.defaultSpaceImportMapping
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStreamReader
-
-private class BackupTooLargeException : Exception()
-
-/** Reads a picked JSON document with a hard character cap so malformed files stay bounded. */
-private fun readBackupText(context: Context, uri: Uri): String {
-    val stream = context.contentResolver.openInputStream(uri)
-        ?: throw java.io.IOException("Unable to open backup")
-    return stream.use { input ->
-        val reader = InputStreamReader(input, Charsets.UTF_8)
-        val builder = StringBuilder()
-        val buffer = CharArray(8192)
-        while (true) {
-            val count = reader.read(buffer)
-            if (count < 0) break
-            builder.append(buffer, 0, count)
-            if (builder.length > RuleRepository.MAX_BACKUP_CHARS) throw BackupTooLargeException()
-        }
-        builder.toString()
-    }
-}
 
 /**
  * Cross-space JSON backup. Export reports the chosen spaces and Root-reference option to
@@ -91,6 +70,7 @@ fun BackupScreen(
     onUndo: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var exportIds by remember { mutableStateOf(listOf(selectedSpace)) }
     var includeRoot by remember { mutableStateOf(true) }
@@ -105,8 +85,8 @@ fun BackupScreen(
         if (uri != null) {
             busy = true
             error = null
-            val readFailed = context.getString(R.string.backup_read_failed)
-            val tooLarge = context.getString(R.string.backup_too_large)
+            val readFailed = resources.getString(R.string.backup_read_failed)
+            val tooLarge = resources.getString(R.string.backup_too_large)
             scope.launch {
                 val outcome = runCatching {
                     withContext(Dispatchers.IO) { readBackupText(context, uri) }

@@ -1,18 +1,26 @@
 package com.yagay.ListCleaner.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -73,6 +81,36 @@ internal fun Modifier.dragHandle(
                 onDragCancel = { accumulated = 0f },
             )
         }
+}
+
+
+/**
+ * The single drag-handle rendering shared by the tile list, the text-processing list and the
+ * priority page. The handle owns only the long-press drag gesture; the caller owns the move
+ * persistence through [onMove].
+ */
+@Composable
+internal fun ReorderHandle(
+    index: Int,
+    itemCount: Int,
+    enabled: Boolean,
+    onMove: (from: Int, to: Int) -> Unit,
+    @StringRes contentDescriptionRes: Int,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = V2Theme.Sizes.iconSize,
+    tint: Color? = null,
+) {
+    Box(
+        modifier = modifier.dragHandle(index, itemCount, enabled, onMove),
+        contentAlignment = Alignment.Center,
+    ) {
+        AdaptiveIcon(
+            Icons.Rounded.DragHandle,
+            contentDescription = stringResource(contentDescriptionRes),
+            modifier = Modifier.size(iconSize),
+            tint = tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /**

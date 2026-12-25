@@ -22,7 +22,6 @@ import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
-import java.io.File
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.concurrent.ConcurrentHashMap
@@ -321,19 +320,7 @@ class SystemManagerEntryFilterModule : XposedModule() {
     private fun currentCaller(): CallerContext {
         val uid = Binder.getCallingUid()
         val pid = Binder.getCallingPid()
-        return CallerContext(uid, pid, callerProcessName(pid))
-    }
-
-    private fun callerProcessName(pid: Int): String? {
-        if (pid <= 0) return null
-        return runCatching {
-            File("/proc/$pid/cmdline").inputStream().use { input ->
-                val buffer = ByteArray(256)
-                val count = input.read(buffer)
-                if (count <= 0) null else String(buffer, 0, count)
-                    .substringBefore('\u0000').trim().ifBlank { null }
-            }
-        }.getOrNull()
+        return CallerContext(uid, pid, HookCallIdentity.callerProcessName(pid))
     }
 
     private fun methods(clazz: Class<*>): Sequence<Method> =

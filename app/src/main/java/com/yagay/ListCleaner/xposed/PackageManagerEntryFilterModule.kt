@@ -28,7 +28,6 @@ import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
-import java.io.File
 import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
 
@@ -195,7 +194,7 @@ class PackageManagerEntryFilterModule : XposedModule() {
         val priorities = policy.priorities(spec.kind)
         if (selected.isEmpty() && priorities.isEmpty()) return@Hooker chain.proceed()
 
-        val callerProcess = callerProcessName(binderPid)
+        val callerProcess = HookCallIdentity.callerProcessName(binderPid)
         val ordinaryCaller = FilterPolicy.ordinaryAppCaller(callerUid)
         val privilegedConfigurationUi = !ordinaryCaller && isExternalConfigurationUiCaller(binderPid, callerProcess)
         val packageManagerIsAuthority = spec.kind.entryAuthority() == EntryAuthority.PACKAGE_MANAGER
@@ -280,17 +279,6 @@ class PackageManagerEntryFilterModule : XposedModule() {
         val value = process?.lowercase() ?: return false
         return "settings" in value || "permissioncontroller" in value ||
             "rolecontroller" in value || "role.controller" in value
-    }
-
-    private fun callerProcessName(pid: Int): String? {
-        if (pid <= 0) return null
-        return runCatching {
-            File("/proc/$pid/cmdline").inputStream().use { input ->
-                val buffer = ByteArray(256)
-                val count = input.read(buffer)
-                if (count <= 0) null else String(buffer, 0, count).substringBefore('\u0000').trim().ifBlank { null }
-            }
-        }.getOrNull()
     }
 
     private val diagnosticLimiter = HookDiagnosticRateLimiter()
