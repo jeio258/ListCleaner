@@ -2,9 +2,11 @@ package com.yagay.ListCleaner.runtime
 
 import android.app.Notification
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.content.edit
 import com.yagay.ListCleaner.data.ComponentRootCommand
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
@@ -141,7 +143,7 @@ object NotificationCleanupController {
     private val history = NotificationObservationHistory(HISTORY_LIMIT)
     private val historyRevision = AtomicLong()
     private val persistedRevision = AtomicLong()
-    @Volatile private var historyContext: Context? = null
+    @Volatile private var historyPreferences: SharedPreferences? = null
     private val loadLock = Any()
     @Volatile private var historyLoadJob: Job? = null
 
@@ -175,7 +177,9 @@ object NotificationCleanupController {
 
     internal fun attach(value: ListCleanerNotificationListener) {
         listener = value
-        historyContext = value.applicationContext
+        historyPreferences = value.applicationContext.getSharedPreferences(
+            HISTORY_PREF, Context.MODE_PRIVATE
+        )
         startHistoryLoad()
         mutableConnected.value = true
         refresh(value)
@@ -235,11 +239,11 @@ object NotificationCleanupController {
 
     /** Loads the persisted history off the main thread; no state is published before parsing. */
     private fun startHistoryLoad() {
-        val context = historyContext ?: return
+        val preferences = historyPreferences ?: return
         synchronized(loadLock) {
             if (historyLoadJob != null) return
             historyLoadJob = ioScope.launch {
-                val stored = runCatching { decodeHistory(context) }.getOrDefault(emptyList())
+                val stored = runCatching { decodeHistory(preferences) }.getOrDefault(emptyList())
                 if (stored.isEmpty()) return@launch
                 val restoredCount = synchronized(history) {
                     history.restore(stored)
@@ -254,9 +258,8 @@ object NotificationCleanupController {
         }
     }
 
-    private fun decodeHistory(context: Context): List<ActiveNotificationRow> {
-        val encoded = context.getSharedPreferences(HISTORY_PREF, Context.MODE_PRIVATE)
-            .getString(HISTORY_KEY, null) ?: return emptyList()
+    private fun decodeHistory(preferences: SharedPreferences): List<ActiveNotificationRow> {
+        val encoded = preferences.getString(HISTORY_KEY, null) ?: return emptyList()
         val array = runCatching { JSONArray(encoded) }.getOrNull() ?: return emptyList()
         val stored = ArrayList<ActiveNotificationRow>(array.length())
         for (index in 0 until minOf(array.length(), HISTORY_LIMIT)) {
@@ -285,7 +288,7 @@ object NotificationCleanupController {
     }
 
     private suspend fun persistHistory() {
-        val context = historyContext ?: return
+        val preferences = historyPreferences ?: return
         // Never overwrite the file with a snapshot taken before the restore finished.
         historyLoadJob?.join()
         val revision = historyRevision.get()
@@ -293,8 +296,7 @@ object NotificationCleanupController {
         val encoded = synchronized(history) { encodeHistory(history.snapshot()) }
         persistMutex.withLock {
             if (revision <= persistedRevision.get()) return@withLock
-            context.getSharedPreferences(HISTORY_PREF, Context.MODE_PRIVATE)
-                .edit().putString(HISTORY_KEY, encoded).apply()
+            preferences.edit { putString(HISTORY_KEY, encoded) }
             persistedRevision.set(revision)
         }
     }

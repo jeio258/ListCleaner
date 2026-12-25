@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -170,6 +171,7 @@ private fun ObjectFirstHost(
     val componentScan by vm.componentScan.collectAsState()
     val systemUi by vm.systemUi.collectAsState()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val systemDark = isSystemInDarkTheme()
 
     // The object tree: null means the app list, otherwise the opened package.
@@ -238,7 +240,7 @@ private fun ObjectFirstHost(
                 }.isSuccess
                 android.widget.Toast.makeText(
                     context,
-                    context.getString(
+                    resources.getString(
                         if (exported) R.string.backup_exported else R.string.backup_export_failed
                     ),
                     android.widget.Toast.LENGTH_SHORT
@@ -302,8 +304,8 @@ private fun ObjectFirstHost(
         pending.filterValues { !it }.keys
 
     val currentSpaceTitle = spaces.firstOrNull { it.userId == selectedSpace }
-        ?.let { context.getString(R.string.space_menu_item, it.title, it.userId) }
-        ?: context.getString(R.string.space_user_title, selectedSpace)
+        ?.let { resources.getString(R.string.space_menu_item, it.title, it.userId) }
+        ?: resources.getString(R.string.space_user_title, selectedSpace)
 
     // Back stack, outermost registered first so the innermost enabled handler wins.
     // 1) an opened app returns to the app list, 2) a global layer returns to the app list,
@@ -343,7 +345,7 @@ private fun ObjectFirstHost(
         impactOpen = false
         pending = emptyMap()
         undoSnapshot = before
-        undoMessage = context.getString(R.string.v2_undo_applied, hide.size + show.size)
+        undoMessage = resources.getString(R.string.v2_undo_applied, hide.size + show.size)
         if (hide.isNotEmpty()) vm.selectRules(hide, null, null)
         if (show.isNotEmpty()) vm.deselectRules(show, null, null)
     }
@@ -439,13 +441,13 @@ private fun ObjectFirstHost(
                     manager.setPrimaryClip(android.content.ClipData.newPlainText("ListCleaner", summary))
                     android.widget.Toast.makeText(
                         context,
-                        context.getString(R.string.v2m_copy_summary_done),
+                        resources.getString(R.string.v2m_copy_summary_done),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 } else {
                     android.widget.Toast.makeText(
                         context,
-                        context.getString(R.string.v2m_copy_summary_failed),
+                        resources.getString(R.string.v2m_copy_summary_failed),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -507,7 +509,7 @@ private fun ObjectFirstHost(
                         if (restored) pendingBackupContent = null
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(
+                            resources.getString(
                                 if (restored) R.string.backup_restored
                                 else R.string.backup_restore_failed
                             ),
@@ -583,7 +585,7 @@ private fun ObjectFirstHost(
                             .filter { it in state.selected }
                         if (rules.isNotEmpty()) {
                             undoSnapshot = state.selected
-                            undoMessage = context.getString(R.string.v2_undo_applied, rules.size)
+                            undoMessage = resources.getString(R.string.v2_undo_applied, rules.size)
                             vm.deselectRules(rules, null, null)
                         }
                     },
@@ -696,7 +698,7 @@ private fun ObjectFirstHost(
                 openedGroup.components.any { it.rule == rule }
             },
             batchActionLabel = if (pending.isEmpty()) null
-                else context.getString(R.string.v2_apply_pending, pending.size),
+                else resources.getString(R.string.v2_apply_pending, pending.size),
             onBatchAction = if (pending.isEmpty()) null else ({ impactOpen = true }),
         )
 
@@ -760,7 +762,7 @@ private fun ObjectFirstHost(
                         onRestoreAllHidden = { rules ->
                             if (rules.isNotEmpty()) {
                                 undoSnapshot = state.selected
-                                undoMessage = context.getString(R.string.v2_undo_applied, rules.size)
+                                undoMessage = resources.getString(R.string.v2_undo_applied, rules.size)
                                 vm.deselectRules(rules, null, null)
                             }
                         },
@@ -853,7 +855,7 @@ private fun ObjectFirstHost(
                                 .filter { it.kind == IntentKind.PROCESS_TEXT && it in state.selected }
                             if (hidden.isNotEmpty()) {
                                 undoSnapshot = state.selected
-                                undoMessage = context.getString(R.string.v2_undo_applied, hidden.size)
+                                undoMessage = resources.getString(R.string.v2_undo_applied, hidden.size)
                                 vm.deselectRules(hidden, null, null)
                             }
                             vm.setComponentOrder(IntentKind.PROCESS_TEXT, emptyList())

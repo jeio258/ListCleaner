@@ -674,7 +674,7 @@ class IntentCatalog(private val context: Context) {
             .mapNotNull { record ->
                 val rule = ComponentRule(
                     IntentKind.SHORTCUT_ITEM, record.packageName, record.syntheticClass)
-                    if (!rule.isValid()) return@mapNotNull null
+                if (!rule.isValid()) return@mapNotNull null
                 val app = if (request.profile == null) runCatching {
                     context.packageManager.getApplicationInfo(record.packageName, 0)
                 }.getOrNull() else null

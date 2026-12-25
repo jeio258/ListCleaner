@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -97,6 +98,7 @@ fun NotificationScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val rows by NotificationCleanupController.rows.collectAsStateWithLifecycle()
@@ -139,7 +141,7 @@ fun NotificationScreen(
     fun refresh() {
         errorMessage = null
         if (!NotificationCleanupController.rescan()) {
-            statusMessage = context.getString(R.string.v2e_refresh_failed)
+            statusMessage = resources.getString(R.string.v2e_refresh_failed)
             return
         }
         statusMessage = null
@@ -158,9 +160,9 @@ fun NotificationScreen(
         val dismissed = NotificationCleanupController.dismiss(selectedKeys)
         selectedKeys = emptySet()
         statusMessage = if (dismissed > 0) {
-            context.getString(R.string.v2e_dismiss_result, dismissed)
+            resources.getString(R.string.v2e_dismiss_result, dismissed)
         } else {
-            context.getString(R.string.v2e_dismiss_none)
+            resources.getString(R.string.v2e_dismiss_none)
         }
     }
 
@@ -215,7 +217,7 @@ fun NotificationScreen(
                                     context.startActivity(intent)
                                 }.isSuccess
                                 if (!opened) {
-                                    errorMessage = context.getString(R.string.v2e_permission_failed)
+                                    errorMessage = resources.getString(R.string.v2e_permission_failed)
                                 }
                             }
                         ) {

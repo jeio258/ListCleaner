@@ -2,6 +2,7 @@
 <resources>
     <string name="system_preview_chooser_title">列表清理 · 系统界面预览</string>
     <string name="system_preview_example_text">列表清理测试文本，不会自动发送任何内容。</string>
+    <string name="system_preview_text_selection_probe_hint">选择下方文本以打开系统的文本操作。若工具栏未显示，请长按。</string>
     <string name="system_preview_file_name">ListCleaner-preview.txt</string>
     <string name="system_preview_unavailable">Android 未公开直接打开此类型候选列表的接口，无法真实预览，不显示模拟结果。</string>
     <string name="system_preview_root_unavailable">系统磁贴或小部件编辑器由桌面或系统界面管理，无法通过公开接口可靠地弹出。</string>

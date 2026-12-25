@@ -1,5 +1,6 @@
 package com.yagay.ListCleaner.data
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherApps
@@ -237,6 +238,9 @@ internal class UnifiedShortcutEngine(private val context: Context) {
     }
 
     companion object {
+        // Holds only the application context; the singleton shortens repeated LauncherApps
+        // and root-shell shortcut queries across catalogs.
+        @SuppressLint("StaticFieldLeak")
         @Volatile private var shared: UnifiedShortcutEngine? = null
         fun get(context: Context): UnifiedShortcutEngine =
             shared ?: synchronized(this) {

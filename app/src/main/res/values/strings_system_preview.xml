@@ -2,6 +2,7 @@
 <resources>
     <string name="system_preview_chooser_title">List Cleaner · System preview</string>
     <string name="system_preview_example_text">List Cleaner test content. Nothing is sent automatically.</string>
+    <string name="system_preview_text_selection_probe_hint">Select the text below to open Android\'s text actions. Long-press if the toolbar is hidden.</string>
     <string name="system_preview_file_name">ListCleaner-preview.txt</string>
     <string name="system_preview_unavailable">Android has no public interface for directly opening this list. No simulated result will be shown.</string>
     <string name="system_preview_root_unavailable">The system tile/widget editor belongs to the launcher or System UI. No public picker can be opened reliably.</string>

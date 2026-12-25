@@ -16,15 +16,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -51,7 +50,11 @@ internal fun AdaptiveAlertDialog(
     text: @Composable (() -> Unit)? = null,
     properties: DialogProperties = DialogProperties()
 ) {
-    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp - 48).coerceAtLeast(200).dp
+    val density = LocalDensity.current
+    val containerSize = LocalWindowInfo.current.containerSize
+    val maxDialogHeight = with(density) {
+        (containerSize.height.toDp() - 48.dp).coerceAtLeast(200.dp)
+    }
     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
         Surface(
             modifier = modifier.fillMaxWidth().heightIn(max = maxDialogHeight),
@@ -115,11 +118,14 @@ internal fun FlatPopupMenu(
     val offsetX = with(density) { offset.x.roundToPx() }
     val offsetY = with(density) { offset.y.roundToPx() }
     val edgeInset = with(density) { 8.dp.roundToPx() }
-    val configuration = LocalConfiguration.current
-    val popupMaxHeight = (configuration.screenHeightDp - 24)
-        .coerceAtLeast(96).dp
+    val containerSize = LocalWindowInfo.current.containerSize
+    val popupMaxHeight = with(density) {
+        (containerSize.height.toDp() - 24.dp).coerceAtLeast(96.dp)
+    }
     // A fixed profile avoids fillMaxWidth rows expanding menus to the window.
-    val actualMenuWidth = minOf(menuWidth, (configuration.screenWidthDp - 16).coerceAtLeast(120).dp)
+    val actualMenuWidth = with(density) {
+        minOf(menuWidth, (containerSize.width.toDp() - 16.dp).coerceAtLeast(120.dp))
+    }
     val positionProvider = remember(offsetX, offsetY, edgeInset) {
         object : PopupPositionProvider {
             override fun calculatePosition(

@@ -1,6 +1,7 @@
 package com.yagay.ListCleaner.ui
 
 import android.content.Context
+import androidx.core.content.edit
 import com.yagay.ListCleaner.domain.IntentKind
 
 /** Small manager-local request marker. Never reads or writes user file contents. */
@@ -21,15 +22,18 @@ internal class PickerProbeSessionStore(context: Context) {
     }
 
     fun begin(session: PickerProbeSession) {
-        prefs.edit().putString(KEY_KIND, session.kind.name)
-            .putString(KEY_SCENARIO, session.scenario.name)
-            .putInt(KEY_USER, session.userId)
-            .putLong(KEY_STARTED, session.startedAtMillis)
-            .commit()
+        // The marker must be on disk before the target picker starts; apply() could still be
+        // queued when the process is torn down, losing the probe result.
+        prefs.edit(commit = true) {
+            putString(KEY_KIND, session.kind.name)
+            putString(KEY_SCENARIO, session.scenario.name)
+            putInt(KEY_USER, session.userId)
+            putLong(KEY_STARTED, session.startedAtMillis)
+        }
     }
 
     fun clear() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
     }
 
     private companion object {

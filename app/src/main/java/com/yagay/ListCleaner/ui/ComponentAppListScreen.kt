@@ -404,8 +404,8 @@ private fun ComponentStatusFilterRow(
 private fun ComponentAppCard(
     card: ComponentAppCardUi,
     onClick: () -> Unit,
-    onLockToggle: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onLockToggle: (() -> Unit)? = null,
 ) {
     val colors = V2Theme.colors()
     Surface(

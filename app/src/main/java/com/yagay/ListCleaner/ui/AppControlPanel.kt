@@ -1,6 +1,6 @@
 package com.yagay.ListCleaner.ui
 
-import android.content.Context
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.os.Process
 import androidx.compose.foundation.BorderStroke
@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -397,6 +398,7 @@ private const val SYSTEM_PAGE_TEST_RETURN_WINDOW_MILLIS = 5 * 60_000L
 private fun SystemPageTestCard(kinds: List<IntentKind>, userId: Int) {
     if (kinds.isEmpty()) return
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var pendingKind by remember { mutableStateOf<IntentKind?>(null) }
@@ -405,7 +407,7 @@ private fun SystemPageTestCard(kinds: List<IntentKind>, userId: Int) {
     var running by remember { mutableStateOf<IntentKind?>(null) }
     var results by remember { mutableStateOf<Map<IntentKind, String>>(emptyMap()) }
 
-    DisposableEffect(lifecycleOwner, userId) {
+    DisposableEffect(lifecycleOwner, userId, resources) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> if (pendingKind != null) leftApp = true
@@ -428,7 +430,7 @@ private fun SystemPageTestCard(kinds: List<IntentKind>, userId: Int) {
                                 )
                             }.getOrNull()
                         }
-                        results = results + (kind to describeSystemPageTest(context, kind, probe))
+                        results = results + (kind to describeSystemPageTest(resources, kind, probe))
                         running = null
                     }
                 }
@@ -474,10 +476,10 @@ private fun SystemPageTestCard(kinds: List<IntentKind>, userId: Int) {
                                 results = results - kind
                                 when {
                                     userId != ownUser -> results = results + (kind to
-                                        context.getString(R.string.system_preview_other_space))
+                                        resources.getString(R.string.system_preview_other_space))
                                     systemPreviewRoute(kind) == SystemPreviewRoute.UNAVAILABLE ->
                                         results = results + (kind to
-                                            context.getString(R.string.v2j_system_test_unsupported))
+                                            resources.getString(R.string.v2j_system_test_unsupported))
                                     else -> {
                                         pendingKind = kind
                                         launchedAt = System.currentTimeMillis()
@@ -508,7 +510,7 @@ private fun SystemPageTestCard(kinds: List<IntentKind>, userId: Int) {
                 }
                 results.forEach { (kind, message) ->
                     AdaptiveText(
-                        "${context.getString(kind.titleRes())} · $message",
+                        "${resources.getString(kind.titleRes())} · $message",
                         fontSize = V2Theme.Type.micro,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -523,27 +525,27 @@ private fun SystemPageTestCard(kinds: List<IntentKind>, userId: Int) {
  * alone would read as "this system page shows nothing" instead of "no answer".
  */
 private fun describeSystemPageTest(
-    context: Context,
+    resources: Resources,
     kind: IntentKind,
     probe: SystemProbeResult?,
 ): String {
     if (probe == null) {
-        return context.getString(R.string.v2j_system_test_failed,
-            context.getString(kind.titleRes()))
+        return resources.getString(R.string.v2j_system_test_failed,
+            resources.getString(kind.titleRes()))
     }
     if (probe.failure) {
-        return context.getString(
+        return resources.getString(
             R.string.v2j_system_test_failed,
-            context.getString(probe.explanationRes),
+            resources.getString(probe.explanationRes),
         )
     }
     if (!probe.supported) {
-        return context.getString(R.string.v2j_system_test_unsupported)
+        return resources.getString(R.string.v2j_system_test_unsupported)
     }
-    return context.getString(
+    return resources.getString(
         R.string.v2j_system_test_result,
-        context.getString(probe.sourceRes),
+        resources.getString(probe.sourceRes),
         probe.items.size,
-        context.getString(probe.explanationRes),
+        resources.getString(probe.explanationRes),
     )
 }

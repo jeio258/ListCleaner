@@ -24,7 +24,7 @@ internal class TextSelectionProbeActivity : Activity() {
             setPadding(margin, margin, margin, margin)
         }
         val info = TextView(this).apply {
-            text = "Select the text below to open Android's text actions. Long-press if the toolbar is hidden."
+            text = getString(R.string.system_preview_text_selection_probe_hint)
             textSize = 16f
             gravity = Gravity.START
         }
