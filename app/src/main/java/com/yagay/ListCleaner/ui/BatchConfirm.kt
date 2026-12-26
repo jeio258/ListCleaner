@@ -1,6 +1,7 @@
 package com.yagay.ListCleaner.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,6 +90,7 @@ internal fun BatchConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val colors = V2Theme.colors()
     val actionLabel = stringResource(
         if (ui.action) R.string.v2b_component_batch_action_disable
         else R.string.v2b_component_batch_action_enable
@@ -96,50 +98,53 @@ internal fun BatchConfirmDialog(
     AdaptiveAlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            AdaptiveText(
-                stringResource(
-                    if (ui.systemAppCount > 0) R.string.lc_system_app_warning_title
-                    else R.string.v2b_component_batch_title
+            V2DialogHeader(
+                icon = Icons.Rounded.Layers,
+                tone = if (ui.systemAppCount > 0) V2DialogTone.WARN else V2DialogTone.ACCENT,
+                title = stringResource(R.string.v2b_component_batch_title),
+                subtitle = stringResource(
+                    R.string.v2b_component_batch_body,
+                    actionLabel,
+                    ui.count,
+                    ui.skipped,
                 ),
-                style = MaterialTheme.typography.titleMedium,
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AdaptiveText(
-                    stringResource(
-                        R.string.v2b_component_batch_body,
-                        actionLabel,
-                        ui.count,
-                        ui.skipped,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                V2DialogStatRow(
+                    stats = buildList {
+                        add(ui.count.toString() to stringResource(R.string.v2b_component_batch_count_label))
+                        add(ui.skipped.toString() to stringResource(R.string.v2b_component_batch_skipped_label))
+                        if (ui.systemAppCount > 0) {
+                            add(ui.systemAppCount.toString() to stringResource(R.string.v2b_component_batch_system_label))
+                        }
+                    },
                 )
                 if (ui.systemAppCount > 0) {
-                    AdaptiveText(
-                        stringResource(
+                    V2DialogWarningCard(
+                        text = stringResource(
                             R.string.v2b_component_batch_system_warning,
                             ui.systemAppCount,
                             stringResource(R.string.lc_system_app_warning_root),
                         ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
                     )
                 }
-            }
-        },
-        dismissButton = {
-            AdaptiveTextButton(onClick = onDismiss) {
-                AdaptiveText(stringResource(R.string.common_cancel))
+                AdaptiveText(
+                    text = stringResource(R.string.v2b_component_pending_count, ui.count),
+                    fontSize = V2Theme.Type.micro,
+                    color = colors.textSecondary,
+                )
             }
         },
         confirmButton = {
-            AdaptiveTextButton(
-                onClick = onConfirm,
-                enabled = ui.count > 0,
-            ) {
-                AdaptiveText(stringResource(R.string.common_ok))
-            }
+            V2DialogFooter(
+                dismissLabel = stringResource(R.string.common_cancel),
+                onDismiss = onDismiss,
+                confirmLabel = stringResource(R.string.v2b_component_batch_stage),
+                onConfirm = onConfirm,
+                confirmEnabled = ui.count > 0,
+            )
         },
     )
 }

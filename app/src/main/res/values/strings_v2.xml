@@ -20,7 +20,6 @@
     <string name="v2_app_card_stats">%1$d rules · %2$d semantic groups</string>
     <string name="v2_app_card_hidden">%1$d hidden</string>
     <string name="v2_app_card_locked">Locked</string>
-    <string name="v2_app_card_open">Open %1$s</string>
 
     <!-- Filter -->
     <string name="v2_filter_all">All</string>

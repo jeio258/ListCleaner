@@ -71,46 +71,6 @@ fun HomeTabBar(
     }
 }
 
-/**
- * The shared home-tab page: one scaffold, the four-tab bar and a caller-supplied content
- * slot. The tile and text-processing tabs both use it, so the page chrome exists once.
- */
-@Composable
-internal fun HomeTabPage(
-    titleRes: Int,
-    tab: HomeTab,
-    onTabChange: (HomeTab) -> Unit,
-    moduleHealth: ModuleHealth,
-    pendingCount: Int,
-    onApplyPending: () -> Unit,
-    onDiscardPending: () -> Unit,
-    onOpenDrawer: () -> Unit,
-    drawerContent: @Composable ColumnScope.(closeDrawer: () -> Unit) -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    V2Scaffold(
-        title = stringResource(titleRes),
-        moduleState = moduleHealth,
-        pendingCount = pendingCount,
-        onOpenDrawer = onOpenDrawer,
-        onApplyPending = onApplyPending,
-        onDiscardPending = onDiscardPending,
-        drawerContent = drawerContent,
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            HomeTabBar(
-                selected = tab,
-                onSelect = onTabChange,
-                modifier = Modifier.padding(
-                    horizontal = V2Theme.Spacing.md,
-                    vertical = 4.dp,
-                ),
-            )
-            content()
-        }
-    }
-}
-
 private fun HomeTab.labelRes(): Int = when (this) {
     HomeTab.SHARE_MENU -> R.string.v2q_home_tab_share
     HomeTab.COMPONENT -> R.string.v2q_home_tab_component

@@ -212,24 +212,36 @@ fun BackupScreen(
                         onCheckedChange = { includeRoot = it },
                     )
                 }
-                AdaptiveTextButton(
+                val colors = V2Theme.colors()
+                V2PrimaryButton(
                     onClick = { onExport(selectedExport, includeRoot) },
                     enabled = selectedExport.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    AdaptiveText(stringResource(R.string.v2d_backup_export_action))
+                    AdaptiveText(
+                        text = stringResource(R.string.v2d_backup_export_action),
+                        fontSize = V2Theme.Type.caption,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        color = colors.onAccent,
+                    )
                 }
             }
 
             V2cCard {
                 V2cSectionTitle(stringResource(R.string.v2d_backup_import_section))
-                AdaptiveTextButton(
+                V2GhostButton(
                     onClick = {
                         error = null
                         openBackup.launch(arrayOf("*/*"))
                     },
                     enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    AdaptiveText(stringResource(R.string.v2d_backup_import_action))
+                    AdaptiveText(
+                        text = stringResource(R.string.v2d_backup_import_action),
+                        fontSize = V2Theme.Type.caption,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
                 if (busy) {
                     Row(
@@ -337,12 +349,16 @@ fun BackupScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = V2Theme.colors().statusWarning,
                     )
-                    AdaptiveTextButton(
+                    V2PrimaryButton(
                         onClick = { onImport(mapping) },
                         enabled = mapping.isNotEmpty() && !duplicateTargets,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         AdaptiveText(
-                            stringResource(R.string.backup_spaces_import_count, mapping.size)
+                            text = stringResource(R.string.backup_spaces_import_count, mapping.size),
+                            fontSize = V2Theme.Type.caption,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            color = V2Theme.colors().onAccent,
                         )
                     }
                 }

@@ -76,7 +76,7 @@ import kotlinx.coroutines.withContext
 import com.yagay.ListCleaner.ui.Apps
 
 /** App submenu segments (share menu / text processing) plus the standalone component page. */
-enum class Dimension { ENTRY, COMPONENT, TEXT }
+enum class Dimension { ENTRY, COMPONENT, TILE, TEXT }
 
 /**
  * One app's control panel: identity header, dimension switch, the current dimension
@@ -100,6 +100,7 @@ fun AppControlPanel(
     entryContent: @Composable () -> Unit,
     componentContent: @Composable () -> Unit,
     textContent: @Composable () -> Unit,
+    tileContent: @Composable () -> Unit = {},
     onBack: () -> Unit,
     selectedCount: Int = 0,
     batchActionLabel: String? = null,
@@ -110,11 +111,12 @@ fun AppControlPanel(
     val dimensionStates = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         V2bAppIdentityHeader(appLabel, packageName, appIcon, onBack)
-        if (onDimensionChange != null) {
+        if (submenuDimensions.isNotEmpty()) {
             V2bDimensionSwitch(
                 selected = selectedDimension,
-                onSelect = onDimensionChange,
+                onSelect = onDimensionChange ?: {},
                 dimensions = submenuDimensions,
+                interactive = onDimensionChange != null,
                 modifier = Modifier.padding(
                     horizontal = V2Theme.Spacing.md,
                     vertical = 8.dp,
@@ -132,12 +134,17 @@ fun AppControlPanel(
                 Dimension.COMPONENT -> dimensionStates.SaveableStateProvider(Dimension.COMPONENT.name) {
                     componentContent()
                 }
+                Dimension.TILE -> dimensionStates.SaveableStateProvider(Dimension.TILE.name) {
+                    tileContent()
+                }
                 Dimension.TEXT -> dimensionStates.SaveableStateProvider(Dimension.TEXT.name) {
                     textContent()
                 }
             }
         }
-        V2bDimensionBottomBar(selectedCount, batchActionLabel, onBatchAction)
+        if (selectedDimension == Dimension.ENTRY || selectedDimension == Dimension.TEXT) {
+            V2bDimensionBottomBar(selectedCount, batchActionLabel, onBatchAction)
+        }
     }
 }
 
@@ -212,6 +219,7 @@ private fun V2bDimensionSwitch(
     onSelect: (Dimension) -> Unit,
     dimensions: List<Dimension>,
     modifier: Modifier = Modifier,
+    interactive: Boolean = true,
 ) {
     Row(
         modifier = modifier.fillMaxWidth()
@@ -222,18 +230,10 @@ private fun V2bDimensionSwitch(
     ) {
         dimensions.forEach { dimension ->
             val active = dimension == selected
-            Surface(
-                onClick = { onSelect(dimension) },
-                modifier = Modifier.weight(1f)
-                    .heightIn(min = V2Theme.minTouchTarget)
-                    .semantics { this.selected = active },
-                shape = RoundedCornerShape(9.dp),
-                color = if (active) MaterialTheme.colorScheme.surface else Color.Transparent,
-                contentColor = if (active) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp,
-            ) {
+            val segmentModifier = Modifier.weight(1f)
+                .heightIn(min = 38.dp)
+                .semantics { this.selected = active }
+            val content: @Composable () -> Unit = {
                 Box(contentAlignment = Alignment.Center) {
                     AdaptiveText(
                         stringResource(dimension.labelRes()),
@@ -245,6 +245,30 @@ private fun V2bDimensionSwitch(
                     )
                 }
             }
+            if (interactive) {
+                Surface(
+                    onClick = { onSelect(dimension) },
+                    modifier = segmentModifier,
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (active) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    contentColor = if (active) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    content = content,
+                )
+            } else {
+                Surface(
+                    modifier = segmentModifier,
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (active) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    contentColor = if (active) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -252,6 +276,7 @@ private fun V2bDimensionSwitch(
 private fun Dimension.labelRes(): Int = when (this) {
     Dimension.ENTRY -> R.string.v2b_dimension_entry
     Dimension.COMPONENT -> R.string.v2b_dimension_component
+    Dimension.TILE -> R.string.v2b_dimension_tile
     Dimension.TEXT -> R.string.v2b_dimension_text
 }
 
@@ -261,8 +286,9 @@ private fun V2bDimensionBottomBar(
     batchActionLabel: String?,
     onBatchAction: (() -> Unit)?,
 ) {
+    val colors = V2Theme.colors()
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = colors.card,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
@@ -282,16 +308,20 @@ private fun V2bDimensionBottomBar(
                     stringResource(R.string.v2b_panel_selection_count, selectedCount),
                     modifier = Modifier.weight(1f),
                     fontSize = V2Theme.Type.caption,
-                    color = if (selectedCount > 0) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (selectedCount > 0) colors.accent else colors.textSecondary,
                     maxLines = 1,
                 )
                 // The action exists exactly when there are staged changes, so it must be
-                // tappable then. Gating it on the selection count made "apply" dead whenever the
-                // user staged a removal: the count drops to zero while the change still waits.
+                // tappable then. Gating it on the selection count made "apply" dead whenever
+                // the user staged a removal: the count drops to zero while the change still waits.
                 if (batchActionLabel != null && onBatchAction != null) {
-                    AdaptiveButton(onClick = onBatchAction) {
-                        AdaptiveText(batchActionLabel, fontSize = V2Theme.Type.caption)
+                    V2PrimaryButton(onClick = onBatchAction) {
+                        AdaptiveText(
+                            batchActionLabel,
+                            fontSize = V2Theme.Type.caption,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onAccent,
+                        )
                     }
                 }
             }

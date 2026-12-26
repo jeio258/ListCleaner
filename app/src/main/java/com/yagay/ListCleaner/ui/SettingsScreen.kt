@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -32,7 +34,6 @@ import com.yagay.ListCleaner.ui.UiPreferencesRuntime
 import com.yagay.ListCleaner.ui.UiPreferencesStore
 import com.yagay.ListCleaner.ui.UiProactiveScanMode
 import com.yagay.ListCleaner.ui.UiScanMode
-import com.yagay.ListCleaner.domain.AppTypeFilter
 
 private fun scanModeLabelRes(mode: UiScanMode): Int = when (mode) {
     UiScanMode.SMART -> R.string.settings_scan_smart
@@ -53,11 +54,6 @@ private fun filterLabelRes(filter: UiFilter): Int = when (filter) {
     UiFilter.LOCKED -> R.string.settings_filter_locked
 }
 
-private fun appTypeLabelRes(type: AppTypeFilter): Int = when (type) {
-    AppTypeFilter.ALL -> R.string.common_all
-    AppTypeFilter.USER -> R.string.settings_app_user
-    AppTypeFilter.SYSTEM -> R.string.settings_app_system
-}
 
 /**
  * Scan and list defaults: how often component discovery runs and what the list looks like
@@ -81,26 +77,29 @@ internal fun SettingsScreen(
     if (showResetDialog) {
         AdaptiveAlertDialog(
             onDismissRequest = { showResetDialog = false },
-            title = { AdaptiveText(stringResource(R.string.settings_reset_title)) },
-            text = { AdaptiveText(stringResource(R.string.settings_reset_description)) },
-            dismissButton = {
-                AdaptiveTextButton(onClick = { showResetDialog = false }) {
-                    AdaptiveText(stringResource(R.string.common_cancel))
-                }
+            title = {
+                V2DialogHeader(
+                    icon = Icons.Rounded.Refresh,
+                    tone = V2DialogTone.ACCENT,
+                    title = stringResource(R.string.settings_reset_title),
+                    subtitle = stringResource(R.string.settings_reset_description),
+                )
             },
             confirmButton = {
-                AdaptiveTextButton(onClick = {
-                    showResetDialog = false
-                    UiPreferencesStore.reset(context)
-                    UiAppearanceStore.writeColorMode(context, UiColorMode.SYSTEM)
-                    onResetAppearance()
-                }) {
-                    AdaptiveText(stringResource(R.string.common_ok))
-                }
+                V2DialogFooter(
+                    dismissLabel = stringResource(R.string.common_cancel),
+                    onDismiss = { showResetDialog = false },
+                    confirmLabel = stringResource(R.string.common_ok),
+                    onConfirm = {
+                        showResetDialog = false
+                        UiPreferencesStore.reset(context)
+                        UiAppearanceStore.writeColorMode(context, UiColorMode.SYSTEM)
+                        onResetAppearance()
+                    },
+                )
             },
         )
     }
-
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -184,12 +183,6 @@ internal fun SettingsScreen(
                     labelRes = ::filterLabelRes,
                     onSelect = { filter -> update { it.copy(defaultFilter = filter) } },
                 )
-                OptionChips(
-                    options = AppTypeFilter.entries,
-                    selected = prefs.defaultAppType,
-                    labelRes = ::appTypeLabelRes,
-                    onSelect = { type -> update { it.copy(defaultAppType = type) } },
-                )
                 AdaptiveSwitchRow(
                     title = stringResource(R.string.settings_remember_filters),
                     checked = prefs.rememberFilters,
@@ -198,13 +191,21 @@ internal fun SettingsScreen(
             }
 
             V2cCard {
+                V2cSectionTitle(stringResource(R.string.settings_reset_title))
                 AdaptiveText(
                     stringResource(R.string.settings_reset_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                AdaptiveTextButton(onClick = { showResetDialog = true }) {
-                    AdaptiveText(stringResource(R.string.settings_reset_title))
+                V2GhostButton(
+                    onClick = { showResetDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AdaptiveText(
+                        text = stringResource(R.string.settings_reset_title),
+                        fontSize = V2Theme.Type.caption,
+                        color = V2Theme.colors().textPrimary,
+                    )
                 }
             }
         }

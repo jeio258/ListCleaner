@@ -13,8 +13,6 @@
     <string name="settings_filter_unselected">未选</string>
     <string name="settings_filter_selected">已选</string>
     <string name="settings_filter_locked">已锁定</string>
-    <string name="settings_app_user">用户应用</string>
-    <string name="settings_app_system">系统应用</string>
     <string name="settings_defaults_help">启动页面和默认筛选在重新进入相应页面后生效，部分修改可能需要重启 App。</string>
     <string name="settings_scan_mode">组件自动扫描方式</string>
     <string name="settings_scan_smart">智能</string>

@@ -1,6 +1,7 @@
 package com.yagay.ListCleaner.ui
 
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -21,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,8 +44,10 @@ import com.yagay.ListCleaner.R
 import com.yagay.ListCleaner.data.CleanupKind
 import com.yagay.ListCleaner.domain.AppType
 import com.yagay.ListCleaner.domain.AppTypeFilter
+import com.yagay.ListCleaner.domain.ComponentCandidate
 import com.yagay.ListCleaner.domain.ComponentRule
 import com.yagay.ListCleaner.domain.IntentKind
+import com.yagay.ListCleaner.domain.isSelectableEntryKind
 import com.yagay.ListCleaner.ui.AppControlPanel
 import com.yagay.ListCleaner.ui.AppGroup
 import com.yagay.ListCleaner.ui.AppLabelUi
@@ -59,6 +63,9 @@ import com.yagay.ListCleaner.ui.ComponentAppListScreen
 import com.yagay.ListCleaner.ui.ComponentDimension
 import com.yagay.ListCleaner.ui.ComponentKindFilter
 import com.yagay.ListCleaner.ui.ComponentItemUi
+import com.yagay.ListCleaner.ui.EntryRenameSpec
+import com.yagay.ListCleaner.ui.FeatureAppCardUi
+import com.yagay.ListCleaner.ui.FeatureAppListScreen
 import com.yagay.ListCleaner.ui.UndoBar
 import com.yagay.ListCleaner.ui.DiagnosticScreen
 import com.yagay.ListCleaner.ui.Dimension
@@ -174,20 +181,31 @@ private fun ObjectFirstHost(
     val resources = LocalResources.current
     val systemDark = isSystemInDarkTheme()
 
-    // The object tree: null means the app list, otherwise the opened package.
+    // The object tree: null means the app list, otherwise the opened package. Share,
+    // component, tile and text subpages each keep their own entry so Back always returns
+    // to the tab the user came from.
     var openedPackage by rememberSaveable { mutableStateOf<String?>(null) }
+    var openedTilePackage by rememberSaveable { mutableStateOf<String?>(null) }
+    var openedTextPackage by rememberSaveable { mutableStateOf<String?>(null) }
     var dimension by rememberSaveable { mutableStateOf(Dimension.ENTRY) }
     // The opened App came from the home component tab: it shows the standalone component page
     // without the submenu switch instead of the share-menu / text-processing submenu.
     var openedComponentPage by rememberSaveable { mutableStateOf(false) }
     var homeTab by rememberSaveable { mutableStateOf(HomeTab.SHARE_MENU) }
     var componentQuery by rememberSaveable { mutableStateOf("") }
-    var componentFilter by rememberSaveable { mutableStateOf(UiFilter.ALL) }
+    var componentFilter by rememberSaveable {
+        mutableStateOf(UiPreferencesStore.initialFilter(context, "components"))
+    }
     var componentKindFilter by rememberSaveable { mutableStateOf(ComponentKindFilter.ALL) }
     var tileQuery by rememberSaveable { mutableStateOf("") }
     var textQuery by rememberSaveable { mutableStateOf("") }
-    var tileFilter by rememberSaveable { mutableStateOf(UiFilter.ALL) }
-    var textFilter by rememberSaveable { mutableStateOf(UiFilter.ALL) }
+    var tileFilter by rememberSaveable {
+        mutableStateOf(UiPreferencesStore.initialFilter(context, "lists_tiles"))
+    }
+    var textFilter by rememberSaveable {
+        mutableStateOf(UiPreferencesStore.initialFilter(context, "lists_text"))
+    }
+    var renamingEntry by remember { mutableStateOf<ComponentRule?>(null) }
     var renamingText by remember { mutableStateOf<ComponentRule?>(null) }
     var globalLayer by rememberSaveable { mutableStateOf(GlobalLayer.NONE) }
     var impactOpen by rememberSaveable { mutableStateOf(false) }
@@ -279,11 +297,13 @@ private fun ObjectFirstHost(
         }
     }
 
-    val openedGroup = remember(openedPackage, state.groups, componentScan) {
-        openedPackage?.let { pkg ->
+    val activeOpenedPackage = openedPackage ?: openedTilePackage ?: openedTextPackage
+    val openedGroup = remember(activeOpenedPackage, state.groups, componentScan) {
+        activeOpenedPackage?.let { pkg ->
             state.groups.firstOrNull { it.packageName == pkg } ?: run {
-                // An App opened from the component tab may declare no share-menu entries, so
-                // it is absent from the candidate groups. Build its identity from the scan.
+                // An App opened from the component or tile tab may declare no share-menu
+                // entries, so it is absent from the candidate groups. Build its identity
+                // from the component scan.
                 val component = componentScan.items.firstOrNull { it.component.packageName == pkg }
                     ?: return@let null
                 AppGroup(
@@ -307,12 +327,39 @@ private fun ObjectFirstHost(
         ?.let { resources.getString(R.string.space_menu_item, it.title, it.userId) }
         ?: resources.getString(R.string.space_user_title, selectedSpace)
 
+    val lockedRuleKeys = remember(state.groups, bulkLockRevision) {
+        state.groups.flatMap { g -> g.components.map { it.rule } }
+            .filter { vm.isRuleBulkProtected(null, null, it) }
+            .map { it.id }.toSet()
+    }
+
+    fun shareComponentsOf(group: AppGroup): List<ComponentCandidate> = group.components.filter {
+        it.rule.kind.isSelectableEntryKind() && it.rule.kind != IntentKind.PROCESS_TEXT
+    }
+
+    val shareGroups = remember(state.groups) {
+        state.groups.mapNotNull { group ->
+            val share = group.components.filter {
+                it.rule.kind.isSelectableEntryKind() && it.rule.kind != IntentKind.PROCESS_TEXT
+            }
+            if (share.isEmpty()) null else group.copy(components = share)
+        }
+    }
+
+    fun closeOpenedObject() {
+        openedPackage = null
+        openedTilePackage = null
+        openedTextPackage = null
+        openedComponentPage = false
+        pending = emptyMap()
+        componentDraft = emptyMap()
+    }
+
     // Back stack, outermost registered first so the innermost enabled handler wins.
     // 1) an opened app returns to the app list, 2) a global layer returns to the app list,
     // 3) an impact preview returns to where it was opened.
     BackHandler(enabled = openedGroup != null && globalLayer == GlobalLayer.NONE && !impactOpen) {
-        openedPackage = null
-        pending = emptyMap()
+        closeOpenedObject()
     }
     BackHandler(enabled = globalLayer != GlobalLayer.NONE && !impactOpen) {
         globalLayer = GlobalLayer.NONE
@@ -350,11 +397,6 @@ private fun ObjectFirstHost(
         if (show.isNotEmpty()) vm.deselectRules(show, null, null)
     }
 
-    val lockedRuleKeys = remember(state.groups, bulkLockRevision) {
-        state.groups.flatMap { g -> g.components.map { it.rule } }
-            .filter { vm.isRuleBulkProtected(null, null, it) }
-            .map { it.id }.toSet()
-    }
     val priorityOrder = remember(priorityKind, state.priorities) {
         state.priorities.apps[priorityKind].orEmpty()
     }
@@ -536,171 +578,317 @@ private fun ObjectFirstHost(
             onBack = { globalLayer = GlobalLayer.NONE },
         )
 
-        openedGroup != null -> AppControlPanel(
-            packageName = openedGroup.packageName,
-            appLabel = openedGroup.appLabel,
-            appIcon = openedGroup.appIcon,
-            selectedDimension = dimension,
-            onDimensionChange = if (openedComponentPage) null else ({ dimension = it }),
-            submenuDimensions = if (openedComponentPage) listOf(Dimension.COMPONENT)
-                else listOf(Dimension.ENTRY, Dimension.TEXT),
-            entryTestKinds = openedGroup.components
-                .map { it.rule.kind }
-                .distinct(),
-            entryTestUserId = selectedSpace,
-            entryContent = {
-                EntryDimension(
-                    components = openedGroup.components,
-                    selected = effectiveSelected,
-                    onToggle = { rule, hide -> stageRules(listOf(rule), hide) },
-                    onRename = { rule -> vm.setComponentTitle(ruleId(rule), null) },
-                    displayMode = state.displayMode,
-                    onDisplayModeChange = { vm.setDisplayMode(it) },
-                    disabledGroups = state.disabledEntryGroups,
-                    lockedKeys = lockedRuleKeys,
-                    onLockToggle = { rule, locked -> vm.setRuleItemLocked(null, null, rule, locked) },
-                    committed = state.selected,
-                    priorityApps = { kind -> state.priorities.apps[kind].orEmpty() },
-                    appLabelOf = { pkg ->
-                        state.groups.firstOrNull { it.packageName == pkg }?.appLabel ?: pkg
-                    },
-                    onSetPriority = { kind, pkg, rank ->
-                        val current = state.priorities.apps[kind].orEmpty()
-                        val desired = if (rank == null) {
-                            current - pkg
-                        } else {
-                            (current - pkg).toMutableList().apply {
-                                add(rank.coerceIn(0, size), pkg)
-                            }
-                        }
-                        if (desired != current) {
-                            vm.applyPriorityDraft(
-                                kind, current, desired, priorityBulkLockScope(kind, null),
-                            )
-                        }
-                    },
-                    onResetDefault = {
-                        val rules = openedGroup.components
-                            .map { it.rule }
-                            .filter { it in state.selected }
-                        if (rules.isNotEmpty()) {
-                            undoSnapshot = state.selected
-                            undoMessage = resources.getString(R.string.v2_undo_applied, rules.size)
-                            vm.deselectRules(rules, null, null)
-                        }
-                    },
+        openedGroup != null -> {
+            val shareComponents = shareComponentsOf(openedGroup)
+            val textEntries = remember(
+                openedGroup.packageName,
+                openedGroup.components,
+                state.priorities.componentOrder,
+            ) {
+                val order = state.priorities.componentOrder[IntentKind.PROCESS_TEXT].orEmpty()
+                val mine = openedGroup.components.filter { it.rule.kind == IntentKind.PROCESS_TEXT }
+                val rank = order.withIndex().associate { it.value to it.index }
+                mine.sortedWith(
+                    compareBy({ rank[it.rule.id] ?: Int.MAX_VALUE }, { it.readableLabel().lowercase() })
                 )
-            },
-            componentContent = {
-                // Components belong to the opened app: the panel keeps its object scope.
-                LaunchedEffect(openedGroup.packageName) { vm.ensureComponentsFresh() }
-                val items = componentItems(componentScan, openedGroup.packageName, lockedComponentKeys)
-                ComponentDimension(
-                    items = items,
-                    onToggle = { id, enable ->
-                        componentScan.byId(id)?.let {
-                            vm.changeComponentsDesired(null, mapOf(it to enable))
-                        }
-                    },
-                    selectedKeys = componentDraft.filterValues { it }.keys,
-                    onSelect = { key, disabled ->
-                        componentDraft = componentDraft + (key to disabled)
-                    },
-                    onApplyDesired = {
-                        val desired = componentDraft.mapNotNull { (key, disabled) ->
-                            componentScan.byId(key)?.let { it to !disabled }
-                        }.toMap()
-                        if (desired.isNotEmpty()) vm.changeComponentsDesired(null, desired)
-                        componentDraft = emptyMap()
-                    },
-                    onDiscardDesired = { componentDraft = emptyMap() },
-                    appType = if (openedGroup.appType == AppType.SYSTEM) AppTypeFilter.SYSTEM
-                    else AppTypeFilter.USER,
-                    onLockItem = { key, locked ->
-                        componentScan.byId(key)?.let {
-                            vm.setComponentItemLocked(null, it, locked)
-                        }
-                    },
-                    busy = componentBusy,
-                    progress = componentBatchProgress,
-                    message = componentMessage,
-                    warning = componentScan.warning.takeIf { it.isNotBlank() },
-                    onCancelBatch = { vm.cancelComponentBatch() },
-                    rootNotice = componentRootNotice,
-                    onDismissRootNotice = { vm.dismissComponentRootNotice() },
-                    onResetDefault = {
-                        val desired: Map<com.yagay.ListCleaner.data.RootComponent, Boolean> =
-                            items.filter { it.kind != CleanupKind.TILE && !it.enabled }
-                                .mapNotNull { item ->
-                                    componentScan.byId(item.key)?.let { it to true }
+            }
+            val availableDimensions = buildList {
+                if (shareComponents.isNotEmpty()) add(Dimension.ENTRY)
+                if (textEntries.isNotEmpty()) add(Dimension.TEXT)
+            }
+            val activeDimension = when {
+                openedTilePackage != null -> Dimension.TILE
+                openedTextPackage != null -> Dimension.TEXT
+                openedComponentPage -> Dimension.COMPONENT
+                dimension in availableDimensions -> dimension
+                else -> availableDimensions.firstOrNull() ?: Dimension.ENTRY
+            }
+            val submenuDimensions = when {
+                openedTilePackage != null -> listOf(Dimension.TILE)
+                openedTextPackage != null -> listOf(Dimension.TEXT)
+                openedComponentPage -> listOf(Dimension.COMPONENT)
+                else -> availableDimensions
+            }
+            val interactiveSwitch = !openedComponentPage && openedTilePackage == null &&
+                openedTextPackage == null && availableDimensions.size > 1
+            val activeRules = when (activeDimension) {
+                Dimension.ENTRY -> shareComponents.map { it.rule }
+                Dimension.TEXT -> textEntries.map { it.rule }
+                else -> emptyList()
+            }
+            val tileRowsForApp = remember(
+                componentScan,
+                lockedComponentKeys,
+                systemUi.tileOrder,
+                systemUi.tileLabels,
+                openedGroup.packageName,
+            ) {
+                tileRows(
+                    componentScan,
+                    lockedComponentKeys,
+                    systemUi.tileOrder,
+                    systemUi.tileLabels,
+                )
+                    .filter { it.item.packageName == openedGroup.packageName }
+                    .map { it.copy(appLabel = "", packageName = "") }
+            }
+            key(openedGroup.packageName) {
+            AppControlPanel(
+                packageName = openedGroup.packageName,
+                appLabel = openedGroup.appLabel,
+                appIcon = openedGroup.appIcon,
+                selectedDimension = activeDimension,
+                onDimensionChange = if (interactiveSwitch) ({ next -> dimension = next }) else null,
+                submenuDimensions = submenuDimensions,
+                entryTestKinds = shareComponents
+                    .map { it.rule.kind }
+                    .distinct(),
+                entryTestUserId = selectedSpace,
+                entryContent = {
+                    EntryDimension(
+                        components = shareComponents,
+                        selected = effectiveSelected,
+                        onToggle = { rule, hide -> stageRules(listOf(rule), hide) },
+                        onRename = { rule -> renamingEntry = rule },
+                        displayMode = state.displayMode,
+                        onDisplayModeChange = { vm.setDisplayMode(it) },
+                        disabledGroups = state.disabledEntryGroups,
+                        lockedKeys = lockedRuleKeys,
+                        onLockToggle = { rule, locked -> vm.setRuleItemLocked(null, null, rule, locked) },
+                        committed = state.selected,
+                        titles = state.priorities.titles,
+                        priorityApps = { kind -> state.priorities.apps[kind].orEmpty() },
+                        appLabelOf = { pkg ->
+                            state.groups.firstOrNull { it.packageName == pkg }?.appLabel ?: pkg
+                        },
+                        onSetPriority = { kind, pkg, rank ->
+                            val current = state.priorities.apps[kind].orEmpty()
+                            val desired = if (rank == null) {
+                                current - pkg
+                            } else {
+                                (current - pkg).toMutableList().apply {
+                                    add(rank.coerceIn(0, size), pkg)
                                 }
-                                .toMap()
-                        if (desired.isNotEmpty()) vm.changeComponentsDesired(null, desired)
-                    },
-                )
-            },
-            textContent = {
-                val textEntries = remember(openedGroup.packageName, openedGroup.components, state.priorities.componentOrder) {
-                    val order = state.priorities.componentOrder[IntentKind.PROCESS_TEXT].orEmpty()
-                    val mine = openedGroup.components.filter { it.rule.kind == IntentKind.PROCESS_TEXT }
-                    val rank = order.withIndex().associate { it.value to it.index }
-                    mine.sortedWith(
-                        compareBy({ rank[it.rule.id] ?: Int.MAX_VALUE }, { it.readableLabel().lowercase() })
+                            }
+                            if (desired != current) {
+                                vm.applyPriorityDraft(
+                                    kind, current, desired, priorityBulkLockScope(kind, null),
+                                )
+                            }
+                        },
+                        onResetDefault = {
+                            val rules = shareComponents
+                                .map { it.rule }
+                                .filter { it in state.selected }
+                            if (rules.isNotEmpty()) {
+                                undoSnapshot = state.selected
+                                undoMessage = resources.getString(R.string.v2_undo_applied, rules.size)
+                                vm.deselectRules(rules, null, null)
+                            }
+                        },
                     )
-                }
-                TextDimension(
-                    entries = textEntries,
-                    selected = effectiveSelected,
-                    committed = state.selected,
-                    onToggle = { rule, hide -> stageRules(listOf(rule), hide) },
-                    onRename = { rule -> renamingText = rule },
-                    customTitleOf = { rule -> state.priorities.titles[ruleId(rule)] },
-                    onMove = { fromVisible, toVisible ->
-                        val visible = textEntries
-                            .filter { candidate ->
-                                val rule = candidate.rule
-                                when (textFilter) {
-                                    UiFilter.ALL -> true
-                                    UiFilter.SHOW_SELECTED -> rule in state.selected
-                                    UiFilter.HIDE_SELECTED -> rule !in state.selected
-                                    UiFilter.LOCKED -> rule.id in lockedRuleKeys
+                },
+                componentContent = {
+                    // Components belong to the opened app: the panel keeps its object scope.
+                    LaunchedEffect(openedGroup.packageName) { vm.ensureComponentsFresh() }
+                    val items = componentItems(componentScan, openedGroup.packageName, lockedComponentKeys)
+                    ComponentDimension(
+                        items = items,
+                        modifier = Modifier.fillMaxSize(),
+                        onToggle = { id, enable ->
+                            componentDraft = componentDraft - id
+                            componentScan.byId(id)?.let {
+                                vm.changeComponentsDesired(null, mapOf(it to enable))
+                            }
+                        },
+                        selectedKeys = componentDraft.filterValues { it }.keys
+                            .intersect(componentScan.items
+                                .filter { it.component.packageName == openedGroup.packageName && it.kind != CleanupKind.TILE }
+                                .map { it.id }.toSet()),
+                        onSelect = { key, disabled ->
+                            componentDraft = componentDraft + (key to disabled)
+                        },
+                        onApplyDesired = {
+                            val desired = componentDraft.mapNotNull { (key, disabled) ->
+                                componentScan.byId(key)
+                                    ?.takeIf {
+                                        it.kind != CleanupKind.TILE &&
+                                            it.component.packageName == openedGroup.packageName
+                                    }
+                                    ?.let { it to !disabled }
+                            }.toMap()
+                            if (desired.isNotEmpty()) vm.changeComponentsDesired(null, desired)
+                            componentDraft = emptyMap()
+                        },
+                        onDiscardDesired = { componentDraft = emptyMap() },
+                        appType = if (openedGroup.appType == AppType.SYSTEM) AppTypeFilter.SYSTEM
+                        else AppTypeFilter.USER,
+                        onLockItem = { key, locked ->
+                            componentScan.byId(key)?.let {
+                                vm.setComponentItemLocked(null, it, locked)
+                            }
+                        },
+                        busy = componentBusy,
+                        progress = componentBatchProgress,
+                        message = componentMessage,
+                        warning = componentScan.warning.takeIf { it.isNotBlank() },
+                        onCancelBatch = { vm.cancelComponentBatch() },
+                        rootNotice = componentRootNotice,
+                        onDismissRootNotice = { vm.dismissComponentRootNotice() },
+                        onResetDefault = {
+                            val desired = componentScan.items
+                                .filter {
+                                    it.component.packageName == openedGroup.packageName &&
+                                        it.kind != CleanupKind.TILE &&
+                                        it.enabled == false &&
+                                        it.blocked == null &&
+                                        !vm.isComponentBulkProtected(null, it)
                                 }
+                                .associateWith { true }
+                            if (desired.isNotEmpty()) vm.changeComponentsDesired(null, desired)
+                        },
+                    )
+                },
+                tileContent = {
+                    LaunchedEffect(openedGroup.packageName) { vm.ensureComponentsFresh() }
+                    val appTileIds = remember(tileRowsForApp) { tileRowsForApp.map { it.item.key }.toSet() }
+                    ComponentListScreen(
+                        rows = tileRowsForApp,
+                        filter = tileFilter,
+                        onFilterChange = {
+                            tileFilter = it
+                            UiPreferencesStore.rememberFilter(context, it, "lists_tiles")
+                        },
+                        query = tileQuery,
+                        onQueryChange = { tileQuery = it },
+                        searchHintRes = R.string.v2q_tile_app_search_hint,
+                        emptyRes = R.string.v2q_tile_app_empty,
+                        selectedKeys = componentDraft.filterValues { it }.keys.intersect(appTileIds),
+                        onSelect = { key, disabled ->
+                            componentDraft = componentDraft + (key to disabled)
+                        },
+                        onApplyDesired = {
+                            val desired = componentDraft.mapNotNull { (key, disabled) ->
+                                componentScan.byId(key)
+                                    ?.takeIf {
+                                        it.kind == CleanupKind.TILE &&
+                                            it.component.packageName == openedGroup.packageName
+                                    }
+                                    ?.let { it to !disabled }
+                            }.toMap()
+                            if (desired.isNotEmpty()) vm.changeComponentsDesired(null, desired)
+                            componentDraft = emptyMap()
+                        },
+                        onDiscardDesired = { componentDraft = emptyMap() },
+                        onToggle = { id, enable ->
+                            componentDraft = componentDraft - id
+                            componentScan.byId(id)?.let {
+                                vm.changeComponentsDesired(null, mapOf(it to enable))
                             }
-                            .map { it.rule.id }
-                        val base = state.priorities.componentOrder[IntentKind.PROCESS_TEXT].orEmpty()
-                            .let { saved ->
-                                (saved + textEntries.map { it.rule.id }).distinct()
+                        },
+                        onRename = { key -> componentScan.byId(key)?.let { renamingTile = it } },
+                        renameRes = R.string.v2q_tile_rename,
+                        dragRes = R.string.v2q_tile_drag_handle,
+                        onMove = { fromVisible, toVisible ->
+                            val visible = tileRowsForApp
+                                .filter { componentRowMatches(it, tileFilter, tileQuery) }
+                                .map { it.item.componentName }
+                            val current = systemUi.tileOrder
+                            val full = (current + tileRowsForApp.map { it.item.componentName }).distinct()
+                            val next = reorderVisibleIds(full, visible, fromVisible, toVisible)
+                            if (next != current) {
+                                vm.setSystemUiForSpace(selectedSpace, systemUi.withTileOrder(next))
                             }
-                        vm.setComponentOrder(
-                            IntentKind.PROCESS_TEXT,
-                            reorderVisibleIds(base, visible, fromVisible, toVisible),
-                        )
-                    },
-                    filter = textFilter,
-                    onFilterChange = { textFilter = it },
-                    lockedKeys = lockedRuleKeys,
-                    onLockToggle = { rule, locked -> vm.setRuleItemLocked(null, null, rule, locked) },
-                    onResetDefault = {
-                        val ids = textEntries.map { it.rule.id }
-                        vm.setComponentOrder(IntentKind.PROCESS_TEXT, emptyList())
-                        ids.forEach { vm.setComponentTitle(it, null) }
-                        val hidden = textEntries.map { it.rule }.filter { it in state.selected }
-                        if (hidden.isNotEmpty()) vm.deselectRules(hidden, null, null)
-                    },
-                    busy = false,
-                )
-            },
-            onBack = {
-                openedPackage = null
-                openedComponentPage = false
-            },
-            selectedCount = effectiveSelected.count { rule ->
-                openedGroup.components.any { it.rule == rule }
-            },
-            batchActionLabel = if (pending.isEmpty()) null
-                else resources.getString(R.string.v2_apply_pending, pending.size),
-            onBatchAction = if (pending.isEmpty()) null else ({ impactOpen = true }),
-        )
+                        },
+                        onLockItem = { key, locked ->
+                            componentScan.byId(key)?.let {
+                                vm.setComponentItemLocked(null, it, locked)
+                            }
+                        },
+                        busy = componentBusy,
+                        progress = componentBatchProgress,
+                        message = componentMessage,
+                        warning = componentScan.warning.takeIf { it.isNotBlank() },
+                        onCancelBatch = { vm.cancelComponentBatch() },
+                        rootNotice = componentRootNotice,
+                        onDismissRootNotice = { vm.dismissComponentRootNotice() },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                },
+                textContent = {
+                    TextDimension(
+                        entries = textEntries,
+                        selected = effectiveSelected,
+                        committed = state.selected,
+                        onToggle = { rule, hide -> stageRules(listOf(rule), hide) },
+                        onRename = { rule -> renamingText = rule },
+                        customTitleOf = { rule -> state.priorities.titles[ruleId(rule)] },
+                        onMove = { fromVisible, toVisible ->
+                            val needle = textQuery.trim().lowercase()
+                            val visible = textEntries
+                                .filter { candidate ->
+                                    val rule = candidate.rule
+                                    val matchesFilter = when (textFilter) {
+                                        UiFilter.ALL -> true
+                                        UiFilter.SHOW_SELECTED -> rule in state.selected
+                                        UiFilter.HIDE_SELECTED -> rule !in state.selected
+                                        UiFilter.LOCKED -> rule.id in lockedRuleKeys
+                                    }
+                                    val label = state.priorities.titles[ruleId(rule)]
+                                        ?.takeIf { it.isNotBlank() } ?: candidate.readableLabel()
+                                    matchesFilter && (needle.isEmpty() || sequenceOf(
+                                        label,
+                                        rule.className,
+                                        rule.packageName,
+                                        candidate.appLabel,
+                                    ).any { it.lowercase().contains(needle) })
+                                }
+                                .map { it.rule.id }
+                            val base = state.priorities.componentOrder[IntentKind.PROCESS_TEXT].orEmpty()
+                                .let { saved ->
+                                    (saved + textEntries.map { it.rule.id }).distinct()
+                                }
+                            vm.setComponentOrder(
+                                IntentKind.PROCESS_TEXT,
+                                reorderVisibleIds(base, visible, fromVisible, toVisible),
+                            )
+                        },
+                        filter = textFilter,
+                        onFilterChange = {
+                            textFilter = it
+                            UiPreferencesStore.rememberFilter(context, it, "lists_text")
+                        },
+                        lockedKeys = lockedRuleKeys,
+                        onLockToggle = { rule, locked -> vm.setRuleItemLocked(null, null, rule, locked) },
+                        query = textQuery,
+                        onQueryChange = { textQuery = it },
+                        searchHintRes = if (openedTextPackage != null) R.string.v2q_text_app_search_hint
+                            else R.string.v2q_text_search_hint,
+                        onResetDefault = {
+                            val ids = textEntries.map { it.rule.id }
+                            val hidden = textEntries.map { it.rule }.filter { it in state.selected }
+                            if (hidden.isNotEmpty()) {
+                                undoSnapshot = state.selected
+                                undoMessage = resources.getString(R.string.v2_undo_applied, hidden.size)
+                                vm.deselectRules(hidden, null, null)
+                            }
+                            val remainingOrder = state.priorities.componentOrder[IntentKind.PROCESS_TEXT]
+                                .orEmpty().filterNot { it in ids }
+                            vm.setComponentOrder(IntentKind.PROCESS_TEXT, remainingOrder)
+                            ids.forEach { vm.setComponentTitle(it, null) }
+                        },
+                        busy = false,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                },
+                onBack = { closeOpenedObject() },
+                selectedCount = activeRules.count { it in effectiveSelected },
+                batchActionLabel = if (pending.isEmpty()) null
+                    else resources.getString(R.string.v2_apply_pending, pending.size),
+                onBatchAction = if (pending.isEmpty()) null else ({ impactOpen = true }),
+            )
+            }
+        }
 
         else -> {
             val drawer: @Composable ColumnScope.(closeDrawer: () -> Unit) -> Unit = { closeDrawer ->
@@ -731,7 +919,7 @@ private fun ObjectFirstHost(
             appListStateHolder.SaveableStateProvider("home_${homeTab.name}") {
                 when (homeTab) {
                     HomeTab.SHARE_MENU -> AppListScreen(
-                        groups = state.groups,
+                        groups = shareGroups,
                         selected = state.selected,
                         loading = state.loading,
                         error = state.error,
@@ -739,8 +927,12 @@ private fun ObjectFirstHost(
                         pendingCount = pending.size,
                         onOpenApp = { pkg ->
                             openedPackage = pkg
+                            openedTilePackage = null
+                            openedTextPackage = null
                             openedComponentPage = false
                             dimension = Dimension.ENTRY
+                            pending = emptyMap()
+                            textQuery = ""
                         },
                         onRetry = { vm.refresh(forceCatalog = true) },
                         onApplyPending = { impactOpen = true },
@@ -750,12 +942,12 @@ private fun ObjectFirstHost(
                         tab = homeTab,
                         onTabChange = { homeTab = it },
                         appLocked = { pkg ->
-                            val rules = state.groups.firstOrNull { it.packageName == pkg }
+                            val rules = shareGroups.firstOrNull { it.packageName == pkg }
                                 ?.components?.map { it.rule }.orEmpty()
                             vm.ruleBulkLockState(null, null, pkg, rules) != BulkLockState.NONE
                         },
                         onLockToggle = { pkg, locked ->
-                            val rules = state.groups.firstOrNull { it.packageName == pkg }
+                            val rules = shareGroups.firstOrNull { it.packageName == pkg }
                                 ?.components?.map { it.rule }.orEmpty()
                             vm.setRuleAppLocked(null, null, pkg, rules, locked)
                         },
@@ -779,17 +971,25 @@ private fun ObjectFirstHost(
                         kindFilter = componentKindFilter,
                         onKindFilterChange = { componentKindFilter = it },
                         filter = componentFilter,
-                        onFilterChange = { componentFilter = it },
+                        onFilterChange = {
+                            componentFilter = it
+                            UiPreferencesStore.rememberFilter(context, it, "components")
+                        },
                         query = componentQuery,
                         onQueryChange = { componentQuery = it },
                         onOpenApp = { pkg ->
                             openedPackage = pkg
+                            openedTilePackage = null
+                            openedTextPackage = null
                             openedComponentPage = true
                             dimension = Dimension.COMPONENT
                             componentDraft = emptyMap()
+                            pending = emptyMap()
                         },
                         onLockToggle = { pkg, locked ->
-                            val items = componentScan.items.filter { it.component.packageName == pkg }
+                            val items = componentScan.items.filter {
+                                it.kind != CleanupKind.TILE && it.component.packageName == pkg
+                            }
                             vm.setComponentAppLocked(null, pkg, items, locked)
                         },
                         onResetDefault = {
@@ -802,7 +1002,7 @@ private fun ObjectFirstHost(
                             if (desired.isNotEmpty()) vm.changeComponentsDesired(null, desired)
                         },
                         onRefresh = { vm.refreshComponents() },
-                        loading = componentBusy,
+                        loading = componentBusy || componentScan.observedAt == 0L,
                         moduleHealth = moduleHealth,
                         pendingCount = pending.size,
                         onApplyPending = { impactOpen = true },
@@ -813,127 +1013,101 @@ private fun ObjectFirstHost(
                         onTabChange = { homeTab = it },
                     )
 
-                    HomeTab.TEXT -> TextHomePage(
-                        groups = state.groups,
-                        selected = state.selected,
-                        effectiveSelected = effectiveSelected,
-                        componentOrder = state.priorities.componentOrder[IntentKind.PROCESS_TEXT].orEmpty(),
-                        titles = state.priorities.titles,
-                        lockedRuleKeys = lockedRuleKeys,
+                    HomeTab.TEXT -> FeatureAppListScreen(
+                        titleRes = R.string.v2q_home_tab_text,
+                        tab = homeTab,
+                        onTabChange = { homeTab = it },
+                        cards = textFeatureCards(
+                            state.groups,
+                            state.selected,
+                            lockedRuleKeys,
+                            resources,
+                        ),
                         filter = textFilter,
-                        onFilterChange = { textFilter = it },
+                        onFilterChange = {
+                            textFilter = it
+                            UiPreferencesStore.rememberFilter(context, it, "lists_text")
+                        },
                         query = textQuery,
                         onQueryChange = { textQuery = it },
-                        onToggle = { rule, hide -> stageRules(listOf(rule), hide) },
-                        onRename = { rule -> renamingText = rule },
-                        onMove = { fromVisible, toVisible ->
-                            val visible = textRows(
-                                state.groups,
-                                state.selected,
-                                state.priorities.componentOrder[IntentKind.PROCESS_TEXT].orEmpty(),
-                                state.priorities.titles,
-                                lockedRuleKeys,
-                            )
-                                .filter { componentRowMatches(it, textFilter, textQuery) }
-                                .map { it.item.key }
-                            val base = state.priorities.componentOrder[IntentKind.PROCESS_TEXT].orEmpty()
-                                .let { saved -> (saved + allTextRuleIds(state.groups)).distinct() }
-                            vm.setComponentOrder(
-                                IntentKind.PROCESS_TEXT,
-                                reorderVisibleIds(base, visible, fromVisible, toVisible),
-                            )
-                        },
-                        onLockToggle = { key, locked ->
-                            val rule = state.groups.flatMap { it.components }
-                                .map { it.rule }
-                                .firstOrNull { ruleId(it) == key }
-                            if (rule != null) vm.setRuleItemLocked(null, null, rule, locked)
-                        },
-                        onResetDefault = {
-                            val hidden = state.groups.flatMap { it.components }
-                                .map { it.rule }
-                                .filter { it.kind == IntentKind.PROCESS_TEXT && it in state.selected }
-                            if (hidden.isNotEmpty()) {
-                                undoSnapshot = state.selected
-                                undoMessage = resources.getString(R.string.v2_undo_applied, hidden.size)
-                                vm.deselectRules(hidden, null, null)
-                            }
-                            vm.setComponentOrder(IntentKind.PROCESS_TEXT, emptyList())
-                            allTextRuleIds(state.groups).forEach { vm.setComponentTitle(it, null) }
-                        },
-                        busy = false,
-                        moduleHealth = moduleHealth,
-                        pendingCount = pending.size,
-                        onApplyPending = { impactOpen = true },
-                        onDiscardPending = { pending = emptyMap() },
-                        onOpenDrawer = {},
-                        drawerContent = drawer,
-                        tab = homeTab,
-                        onTabChange = { homeTab = it },
-                    )
-
-                    HomeTab.TILE -> TileHomePage(
-                        componentScan = componentScan,
-                        lockedComponentKeys = lockedComponentKeys,
-                        tileOrder = systemUi.tileOrder,
-                        tileLabels = systemUi.tileLabels,
-                        tileFilter = tileFilter,
-                        onTileFilterChange = { tileFilter = it },
-                        tileQuery = tileQuery,
-                        onTileQueryChange = { tileQuery = it },
-                        selectedKeys = componentDraft.filterValues { it }.keys,
-                        onSelect = { key, disabled ->
-                            componentDraft = componentDraft + (key to disabled)
-                        },
-                        onApplyDesired = {
-                            val desired = componentDraft.mapNotNull { (key, disabled) ->
-                                componentScan.byId(key)?.let { it to !disabled }
-                            }.toMap()
-                            if (desired.isNotEmpty()) vm.changeComponentsDesired(null, desired)
+                        searchHintRes = R.string.v2q_text_search_hint,
+                        emptyRes = R.string.v2q_text_global_empty,
+                        filterLabelOf = { textFilterLabel(it) },
+                        byDisabled = false,
+                        loading = state.loading,
+                        warning = null,
+                        error = state.error,
+                        onRefresh = { vm.refresh(forceCatalog = true) },
+                        onOpenApp = { pkg ->
+                            openedTextPackage = pkg
+                            openedPackage = null
+                            openedTilePackage = null
+                            openedComponentPage = false
+                            textQuery = ""
+                            pending = emptyMap()
                             componentDraft = emptyMap()
                         },
-                        onDiscardDesired = { componentDraft = emptyMap() },
-                        onToggle = { id, enable ->
-                            componentScan.byId(id)?.let {
-                                vm.changeComponentsDesired(null, mapOf(it to enable))
-                            }
+                        onLockToggle = { pkg, locked ->
+                            val rules = state.groups.firstOrNull { it.packageName == pkg }
+                                ?.components
+                                ?.filter { it.rule.kind == IntentKind.PROCESS_TEXT }
+                                ?.map { it.rule }
+                                .orEmpty()
+                            vm.setRuleAppLocked(null, null, pkg, rules, locked)
                         },
-                        onLockItem = { key, locked ->
-                            componentScan.byId(key)?.let { vm.setComponentItemLocked(null, it, locked) }
-                        },
-                        onRenameTile = { renamingTile = it },
-                        onMoveTile = { fromVisible, toVisible ->
-                            val visible = tileRows(
-                                componentScan,
-                                lockedComponentKeys,
-                                systemUi.tileOrder,
-                                systemUi.tileLabels,
-                            )
-                                .filter { componentRowMatches(it, tileFilter, tileQuery) }
-                                .map { it.item.componentName }
-                            val current = systemUi.tileOrder
-                            val full = (current + visible).distinct()
-                            val visibleIds = visible
-                            val next = reorderVisibleIds(full, visibleIds, fromVisible, toVisible)
-                            if (next != current) {
-                                vm.setSystemUiForSpace(selectedSpace, systemUi.withTileOrder(next))
-                            }
-                        },
-                        busy = componentBusy,
-                        progress = componentBatchProgress,
-                        message = componentMessage,
-                        warning = componentScan.warning.takeIf { it.isNotBlank() },
-                        onCancelBatch = { vm.cancelComponentBatch() },
-                        rootNotice = componentRootNotice,
-                        onDismissRootNotice = { vm.dismissComponentRootNotice() },
                         moduleHealth = moduleHealth,
                         pendingCount = pending.size,
                         onApplyPending = { impactOpen = true },
                         onDiscardPending = { pending = emptyMap() },
                         onOpenDrawer = {},
                         drawerContent = drawer,
+                    )
+
+                    HomeTab.TILE -> FeatureAppListScreen(
+                        titleRes = R.string.v2q_home_tab_tile,
                         tab = homeTab,
                         onTabChange = { homeTab = it },
+                        cards = tileFeatureCards(
+                            componentScan,
+                            lockedComponentKeys,
+                            resources,
+                        ),
+                        filter = tileFilter,
+                        onFilterChange = {
+                            tileFilter = it
+                            UiPreferencesStore.rememberFilter(context, it, "lists_tiles")
+                        },
+                        query = tileQuery,
+                        onQueryChange = { tileQuery = it },
+                        searchHintRes = R.string.v2q_tile_search_hint,
+                        emptyRes = R.string.v2q_tile_empty,
+                        filterLabelOf = { componentFilterLabel(it) },
+                        byDisabled = true,
+                        loading = componentBusy || componentScan.observedAt == 0L,
+                        warning = componentScan.warning.takeIf { it.isNotBlank() },
+                        error = null,
+                        onRefresh = { vm.refreshComponents() },
+                        onOpenApp = { pkg ->
+                            openedTilePackage = pkg
+                            openedPackage = null
+                            openedTextPackage = null
+                            openedComponentPage = false
+                            tileQuery = ""
+                            pending = emptyMap()
+                            componentDraft = emptyMap()
+                        },
+                        onLockToggle = { pkg, locked ->
+                            val items = componentScan.items.filter {
+                                it.kind == CleanupKind.TILE && it.component.packageName == pkg
+                            }
+                            vm.setComponentAppLocked(null, pkg, items, locked)
+                        },
+                        moduleHealth = moduleHealth,
+                        pendingCount = pending.size,
+                        onApplyPending = { impactOpen = true },
+                        onDiscardPending = { pending = emptyMap() },
+                        onOpenDrawer = {},
+                        drawerContent = drawer,
                     )
                 }
             }
@@ -954,6 +1128,22 @@ private fun ObjectFirstHost(
                 renamingTile = null
             },
             onDismiss = { renamingTile = null },
+        )
+    }
+
+    renamingEntry?.let { rule ->
+        LabelRenameDialog(
+            spec = EntryRenameSpec,
+            itemLabel = state.groups.flatMap { it.components }
+                .firstOrNull { it.rule == rule }?.readableLabel()
+                ?: rule.className.substringAfterLast('.'),
+            componentName = rule.className,
+            currentName = state.priorities.titles[ruleId(rule)],
+            onSave = { label ->
+                vm.setComponentTitle(ruleId(rule), label)
+                renamingEntry = null
+            },
+            onDismiss = { renamingEntry = null },
         )
     }
 
@@ -1010,161 +1200,27 @@ private fun ObjectFirstHost(
     }
 }
 
-/**
- * Builds the App cards of the home text-processing tab: only Apps that register at least
- * one PROCESS_TEXT entry, with the entry count and how many are hidden.
- */
-/** Every PROCESS_TEXT rule id of the current user, used as the default order base. */
-private fun allTextRuleIds(groups: List<AppGroup>): List<String> =
-    groups.flatMap { it.components }.map { it.rule }.filter { it.kind == IntentKind.PROCESS_TEXT }
-        .map { ruleId(it) }
-
-/**
- * Global text-selection-menu rows: every PROCESS_TEXT entry of every App, ordered by the
- * saved component order. Filtering and search are applied by [ComponentListScreen] through
- * the shared [componentRowMatches] contract.
- */
-private fun textRows(
+/** App cards for the home text-processing tab: only Apps with at least one PROCESS_TEXT entry. */
+private fun textFeatureCards(
     groups: List<AppGroup>,
     selected: Set<ComponentRule>,
-    componentOrder: List<String>,
-    titles: Map<String, String>,
     lockedKeys: Set<String>,
-): List<ComponentRowUi> {
-    val rank = componentOrder.withIndex().associate { it.value to it.index }
-    return groups.flatMap { group ->
-        group.components
-            .filter { it.rule.kind == IntentKind.PROCESS_TEXT }
-            .map { candidate -> group to candidate }
-    }
-        .map { (group, candidate) ->
-            val rule = candidate.rule
-            val key = ruleId(rule)
-            val hidden = rule in selected
-            ComponentRowUi(
-                item = ComponentItemUi(
-                    key = key,
-                    kind = CleanupKind.SHORTCUT,
-                    label = titles[key]?.takeIf { it.isNotBlank() } ?: candidate.readableLabel(),
-                    packageName = group.packageName,
-                    enabled = !hidden,
-                    available = true,
-                    locked = key in lockedKeys,
-                    blocked = null,
-                    overrideState = null,
-                    owner = group.appLabel,
-                    componentName = rule.className,
-                    appType = group.appType,
-                    stateReadable = true,
-                    applicationEnabled = true,
-                ),
-                appLabel = group.appLabel,
-                packageName = group.packageName,
-                kindTag = IntentKind.PROCESS_TEXT.name,
-                hidden = hidden,
-                showSwitch = false,
-            )
-        }
-        .sortedWith(
-            compareBy(
-                { rank[it.item.key] ?: Int.MAX_VALUE },
-                { it.appLabel.lowercase() },
-                { it.item.label.lowercase() },
-                { it.item.key },
-            )
-        )
-}
-
-/**
- * Home text-processing tab host: the global list of PROCESS_TEXT entries across every App,
- * the global counterpart of the per-App text segment.
- */
-@Composable
-private fun TextHomePage(
-    groups: List<AppGroup>,
-    selected: Set<ComponentRule>,
-    effectiveSelected: Set<ComponentRule>,
-    componentOrder: List<String>,
-    titles: Map<String, String>,
-    lockedRuleKeys: Set<String>,
-    filter: UiFilter,
-    onFilterChange: (UiFilter) -> Unit,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onToggle: (ComponentRule, Boolean) -> Unit,
-    onRename: (ComponentRule) -> Unit,
-    onMove: (Int, Int) -> Unit,
-    onLockToggle: (String, Boolean) -> Unit,
-    onResetDefault: () -> Unit,
-    busy: Boolean,
-    moduleHealth: ModuleHealth,
-    pendingCount: Int,
-    onApplyPending: () -> Unit,
-    onDiscardPending: () -> Unit,
-    onOpenDrawer: () -> Unit,
-    drawerContent: @Composable ColumnScope.(closeDrawer: () -> Unit) -> Unit,
-    tab: HomeTab,
-    onTabChange: (HomeTab) -> Unit,
-) {
-    val rows = remember(groups, selected, componentOrder, titles, lockedRuleKeys) {
-        textRows(groups, selected, componentOrder, titles, lockedRuleKeys)
-    }
-    val stagedKeys = remember(rows, effectiveSelected, selected) {
-        rows.filter { row ->
-            val rule = ruleFromKey(groups, row.item.key) ?: return@filter false
-            (rule in effectiveSelected) != (rule in selected)
-        }.map { it.item.key }.toSet()
-    }
-    HomeTabPage(
-        titleRes = R.string.v2q_home_tab_text,
-        tab = tab,
-        onTabChange = onTabChange,
-        moduleHealth = moduleHealth,
-        pendingCount = pendingCount,
-        onApplyPending = onApplyPending,
-        onDiscardPending = onDiscardPending,
-        onOpenDrawer = onOpenDrawer,
-        drawerContent = drawerContent,
-    ) {
-        ComponentListScreen(
-            rows = rows,
-            filter = filter,
-            onFilterChange = onFilterChange,
-            query = query,
-            onQueryChange = onQueryChange,
-            searchHintRes = R.string.v2q_text_search_hint,
-            emptyRes = R.string.v2q_text_global_empty,
-            filterLabelOf = { textFilterLabel(it) },
-            countText = { visibleCount ->
-                stringResource(
-                    R.string.v2q_text_global_count,
-                    visibleCount,
-                    rows.count { it.hidden },
-                )
-            },
-            selectedKeys = stagedKeys,
-            onSelect = { key, hide ->
-                ruleFromKey(groups, key)?.let { rule -> onToggle(rule, hide) }
-            },
-            onApplyDesired = onApplyPending,
-            onDiscardDesired = onDiscardPending,
-            onRename = { key -> ruleFromKey(groups, key)?.let(onRename) },
-            renameRes = R.string.v2q_text_rename,
-            dragRes = R.string.v2q_text_drag_handle,
-            onMove = onMove,
-            onLockItem = onLockToggle,
-            onResetDefault = onResetDefault,
-            resetConfirmRes = R.string.v2q_text_reset_confirm,
-            resetInOptionsMenu = true,
-            busy = busy,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-private fun ruleFromKey(groups: List<AppGroup>, key: String): ComponentRule? =
-    groups.flatMap { it.components }.map { it.rule }
-        .firstOrNull { ruleId(it) == key }
+    resources: Resources,
+): List<FeatureAppCardUi> = groups.mapNotNull { group ->
+    val entries = group.components.filter { it.rule.kind == IntentKind.PROCESS_TEXT }
+    if (entries.isEmpty()) return@mapNotNull null
+    val hidden = entries.count { it.rule in selected }
+    FeatureAppCardUi(
+        packageName = group.packageName,
+        appLabel = group.appLabel,
+        appIcon = group.appIcon,
+        primaryStat = resources.getString(R.string.v2q_text_card_stats, entries.size),
+        secondaryStat = resources.getString(R.string.v2q_text_card_hidden, hidden),
+        secondaryTone = if (hidden > 0) V2AppStatTone.ACCENT else V2AppStatTone.OK,
+        hiddenCount = hidden,
+        locked = entries.any { it.rule.id in lockedKeys },
+    )
+}.sortedWith(compareBy({ it.appLabel.lowercase() }, { it.packageName }))
 
 /**
  * Builds the App cards of the home component tab: only Apps that declare at least one
@@ -1192,7 +1248,7 @@ private fun componentAppCards(
             componentCount = matching.size,
             kindCount = matching.map { it.kind }.distinct().size,
             disabledCount = matching.count { it.enabled == false },
-            locked = matching.any { it.id in lockedKeys },
+            locked = items.any { it.id in lockedKeys },
         )
     }
 }
@@ -1249,86 +1305,29 @@ private fun tileRows(
         }
 }
 
-/**
- * Home tile tab host: the flat tile rows of the current user and the rename/order writes.
- */
-@Composable
-private fun TileHomePage(
-    componentScan: com.yagay.ListCleaner.data.RootComponentScan,
-    lockedComponentKeys: Set<String>,
-    tileOrder: List<String>,
-    tileLabels: Map<String, String>,
-    tileFilter: UiFilter,
-    onTileFilterChange: (UiFilter) -> Unit,
-    tileQuery: String,
-    onTileQueryChange: (String) -> Unit,
-    selectedKeys: Set<String>,
-    onSelect: (String, Boolean) -> Unit,
-    onApplyDesired: () -> Unit,
-    onDiscardDesired: () -> Unit,
-    onToggle: (String, Boolean) -> Unit,
-    onLockItem: (String, Boolean) -> Unit,
-    onRenameTile: (com.yagay.ListCleaner.data.RootComponent) -> Unit,
-    onMoveTile: (Int, Int) -> Unit,
-    busy: Boolean,
-    progress: RootBatchProgress?,
-    message: String?,
-    warning: String?,
-    onCancelBatch: () -> Unit,
-    rootNotice: String?,
-    onDismissRootNotice: () -> Unit,
-    moduleHealth: ModuleHealth,
-    pendingCount: Int,
-    onApplyPending: () -> Unit,
-    onDiscardPending: () -> Unit,
-    onOpenDrawer: () -> Unit,
-    drawerContent: @Composable ColumnScope.(closeDrawer: () -> Unit) -> Unit,
-    tab: HomeTab,
-    onTabChange: (HomeTab) -> Unit,
-) {
-    val rows = remember(componentScan, lockedComponentKeys, tileOrder, tileLabels) {
-        tileRows(componentScan, lockedComponentKeys, tileOrder, tileLabels)
-    }
-    HomeTabPage(
-        titleRes = R.string.v2q_home_tab_tile,
-        tab = tab,
-        onTabChange = onTabChange,
-        moduleHealth = moduleHealth,
-        pendingCount = pendingCount,
-        onApplyPending = onApplyPending,
-        onDiscardPending = onDiscardPending,
-        onOpenDrawer = onOpenDrawer,
-        drawerContent = drawerContent,
-    ) {
-        ComponentListScreen(
-            rows = rows,
-            filter = tileFilter,
-            onFilterChange = onTileFilterChange,
-            query = tileQuery,
-            onQueryChange = onTileQueryChange,
-            searchHintRes = R.string.v2q_tile_search_hint,
-            emptyRes = R.string.v2q_tile_empty,
-            selectedKeys = selectedKeys,
-            onSelect = onSelect,
-            onApplyDesired = onApplyDesired,
-            onDiscardDesired = onDiscardDesired,
-            onToggle = onToggle,
-            onRename = { key -> componentScan.byId(key)?.let(onRenameTile) },
-            renameRes = R.string.v2q_tile_rename,
-            dragRes = R.string.v2q_tile_drag_handle,
-            onMove = onMoveTile,
-            onLockItem = onLockItem,
-            busy = busy,
-            progress = progress,
-            message = message,
-            warning = warning,
-            onCancelBatch = onCancelBatch,
-            rootNotice = rootNotice,
-            onDismissRootNotice = onDismissRootNotice,
-            modifier = Modifier.weight(1f),
+/** App cards for the home tile tab: only Apps that register at least one TileService. */
+private fun tileFeatureCards(
+    scan: com.yagay.ListCleaner.data.RootComponentScan,
+    lockedKeys: Set<String>,
+    resources: Resources,
+): List<FeatureAppCardUi> = scan.items
+    .filter { it.kind == CleanupKind.TILE }
+    .groupBy { it.component.packageName }
+    .map { (packageName, items) ->
+        val disabled = items.count { it.enabled == false }
+        val first = items.first()
+        FeatureAppCardUi(
+            packageName = packageName,
+            appLabel = first.owner.ifBlank { packageName },
+            appIcon = first.icon,
+            primaryStat = resources.getString(R.string.v2q_tile_card_stats, items.size),
+            secondaryStat = resources.getString(R.string.v2q_tile_card_disabled, disabled),
+            secondaryTone = if (disabled > 0) V2AppStatTone.WARN else V2AppStatTone.OK,
+            disabledCount = disabled,
+            locked = items.any { it.id in lockedKeys },
         )
     }
-}
+    .sortedWith(compareBy({ it.appLabel.lowercase() }, { it.packageName }))
 
 private fun ruleId(rule: ComponentRule): String = "${rule.kind}|${rule.packageName}|${rule.className}"
 

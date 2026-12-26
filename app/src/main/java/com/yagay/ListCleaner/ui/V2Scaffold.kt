@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -164,7 +165,15 @@ private fun ModuleHealthDot(moduleState: ModuleHealth) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(10.dp).background(color, CircleShape))
+        Box(
+            modifier = Modifier.size(26.dp).background(
+                color.copy(alpha = 0.13f),
+                RoundedCornerShape(V2Theme.Radius.small),
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(8.dp).background(color, CircleShape))
+        }
     }
 }
 
@@ -179,36 +188,40 @@ private fun V2PendingBar(
     Surface(
         color = colors.card,
         contentColor = colors.textPrimary,
-        border = androidx.compose.foundation.BorderStroke(1.dp, colors.accent),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                .padding(horizontal = V2Theme.Spacing.md, vertical = V2Theme.Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.sm),
-        ) {
-            AdaptiveText(
-                text = stringResource(R.string.v2_pending_count, pendingCount),
-                modifier = Modifier.weight(1f),
-                fontSize = V2Theme.Type.body,
-                fontWeight = V2Theme.Type.emphasisWeight,
-                color = colors.textPrimary,
-                maxLines = 2,
-            )
-            V2GhostButton(onClick = onDiscardPending) {
+        Column {
+            AdaptiveHorizontalDivider(thickness = 0.5.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                    .padding(horizontal = V2Theme.Spacing.md, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 AdaptiveText(
-                    text = stringResource(R.string.v2_pending_discard),
-                    fontSize = V2Theme.Type.caption,
-                    color = colors.textSecondary,
-                )
-            }
-            V2PrimaryButton(onClick = onApplyPending) {
-                AdaptiveText(
-                    text = stringResource(R.string.v2_pending_apply),
+                    text = stringResource(R.string.v2_pending_count, pendingCount),
+                    modifier = Modifier.weight(1f),
                     fontSize = V2Theme.Type.caption,
                     fontWeight = V2Theme.Type.emphasisWeight,
-                    color = colors.onAccent,
+                    color = colors.accent,
+                    maxLines = 2,
                 )
+                V2GhostButton(onClick = onDiscardPending) {
+                    AdaptiveText(
+                        text = stringResource(R.string.v2_pending_discard),
+                        fontSize = V2Theme.Type.caption,
+                        color = colors.textSecondary,
+                    )
+                }
+                V2PrimaryButton(onClick = onApplyPending) {
+                    AdaptiveText(
+                        text = stringResource(R.string.v2_pending_apply),
+                        fontSize = V2Theme.Type.caption,
+                        fontWeight = V2Theme.Type.emphasisWeight,
+                        color = colors.onAccent,
+                    )
+                }
             }
         }
     }

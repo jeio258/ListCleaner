@@ -63,4 +63,13 @@
     <string name="v2b_component_empty_filtered">No components match the current filters.</string>
     <string name="v2b_component_clear_search">Clear search</string>
     <string name="v2b_dimension_text">Text</string>
+    <string name="v2b_dimension_tile">Tiles</string>
+    <string name="v2b_entry_rename_title">Rename entry</string>
+    <string name="v2b_entry_rename_original">Original name: %1$s</string>
+    <string name="v2b_entry_rename_field">Entry label</string>
+    <string name="v2b_entry_rename_count">%1$d/64 · Clear to restore the original</string>
+    <string name="v2b_component_batch_stage">Stage changes</string>
+    <string name="v2b_component_batch_count_label">Selected</string>
+    <string name="v2b_component_batch_skipped_label">Skipped</string>
+    <string name="v2b_component_batch_system_label">System apps</string>
 </resources>

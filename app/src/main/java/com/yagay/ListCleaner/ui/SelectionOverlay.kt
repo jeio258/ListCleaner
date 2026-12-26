@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -23,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yagay.ListCleaner.R
@@ -47,66 +50,64 @@ fun ImpactPreviewDialog(
     onConfirm: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val colors = V2Theme.colors()
     AdaptiveAlertDialog(
         onDismissRequest = onCancel,
         title = {
-            AdaptiveText(
-                stringResource(R.string.v2c_impact_title, appCount, ruleCount),
-                style = MaterialTheme.typography.titleLarge
+            V2DialogHeader(
+                icon = Icons.Rounded.Info,
+                tone = V2DialogTone.INFO,
+                title = stringResource(R.string.v2c_impact_title, appCount, ruleCount),
+                subtitle = stringResource(R.string.v2c_impact_undo_hint),
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs)) {
-                AdaptiveText(
-                    stringResource(R.string.v2c_impact_undo_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                V2DialogStatRow(
+                    stats = listOf(
+                        appCount.toString() to stringResource(R.string.v2c_impact_stat_apps_label),
+                        ruleCount.toString() to stringResource(R.string.v2c_impact_stat_rules_label),
+                    ),
                 )
-                // The dialog body already scrolls; a second vertical scroll here would
-                // be measured with an infinite max height and fail at runtime.
-                items.forEach { item ->
-                    ImpactItemRow(item)
-                    AdaptiveHorizontalDivider()
+                if (items.isNotEmpty()) {
+                    V2DialogList {
+                        items.forEachIndexed { index, item ->
+                            V2DialogListRow {
+                                AdaptiveText(
+                                    text = item.appLabel,
+                                    modifier = Modifier.weight(1f),
+                                    fontSize = V2Theme.Type.caption,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                V2bTag(
+                                    text = stringResource(R.string.v2c_impact_item_count, item.count),
+                                    warn = true,
+                                )
+                            }
+                            if (index < items.lastIndex) {
+                                AdaptiveHorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = colors.border,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },
-        dismissButton = {
-            AdaptiveTextButton(onClick = onCancel) {
-                AdaptiveText(stringResource(R.string.v2c_impact_cancel))
-            }
-        },
         confirmButton = {
-            AdaptiveTextButton(onClick = onConfirm) {
-                // The action names the count so it is never a bare "OK".
-                AdaptiveText(stringResource(R.string.v2c_impact_confirm, ruleCount))
-            }
-        }
+            V2DialogFooter(
+                dismissLabel = stringResource(R.string.v2c_impact_cancel),
+                onDismiss = onCancel,
+                confirmLabel = stringResource(R.string.v2c_impact_confirm, ruleCount),
+                onConfirm = onConfirm,
+                confirmEnabled = ruleCount > 0,
+            )
+        },
     )
-}
-
-@Composable
-private fun ImpactItemRow(item: ImpactItemUi) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = V2Theme.minTouchTarget)
-            .padding(vertical = V2Theme.Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs)
-    ) {
-        AdaptiveText(
-            item.appLabel,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        AdaptiveText(
-            stringResource(R.string.v2c_impact_item_count, item.count),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
 }
 
 /**

@@ -1,5 +1,6 @@
 package com.yagay.ListCleaner.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.OutlinedTextField
@@ -29,6 +30,7 @@ internal fun AdaptiveOutlinedTextField(
         enabled = enabled, singleLine = singleLine, label = label,
         placeholder = placeholder, supportingText = supportingText,
         leadingIcon = leadingIcon, trailingIcon = trailingIcon,
+        shape = RoundedCornerShape(V2Theme.Radius.control),
         isError = isError, textStyle = textStyle,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions
     )

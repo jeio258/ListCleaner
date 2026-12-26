@@ -71,4 +71,6 @@
     <string name="v2c_drawer_item_notifications_desc">频道、类别与当前通知</string>
     <string name="v2c_drawer_item_settings_title">扫描与列表设置</string>
     <string name="v2d_settings_subtitle">扫描策略与列表默认视图</string>
+    <string name="v2c_impact_stat_apps_label">个应用</string>
+    <string name="v2c_impact_stat_rules_label">条规则</string>
 </resources>

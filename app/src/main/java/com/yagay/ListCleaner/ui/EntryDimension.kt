@@ -2,6 +2,7 @@ package com.yagay.ListCleaner.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -96,20 +98,24 @@ fun EntryDimension(
     lockedKeys: Set<String> = emptySet(),
     onLockToggle: ((ComponentRule, Boolean) -> Unit)? = null,
     committed: Set<ComponentRule> = selected,
+    titles: Map<String, String> = emptyMap(),
     priorityApps: (IntentKind) -> List<String> = { emptyList() },
     appLabelOf: (String) -> String = { it },
     onSetPriority: ((IntentKind, String, Int?) -> Unit)? = null,
     onResetDefault: (() -> Unit)? = null,
 ) {
     val grouped = components
-        .filter { it.rule.kind.isSelectableEntryKind() }
+        .filter { it.rule.kind.isSelectableEntryKind() && it.rule.kind != IntentKind.PROCESS_TEXT }
         .groupBy { it.rule.kind.entryGroup() }
     // Two entries of one app often share a title (both resolve to the app label). Without a
     // qualifier the list shows several identical rows and the only difference is a truncated
     // class name, so a duplicate title is widened with the action it handles.
+    val labelOf: (ComponentCandidate) -> String = { candidate ->
+        titles[candidate.rule.id]?.takeIf { it.isNotBlank() } ?: candidate.readableLabel()
+    }
     val duplicateTitles = components
-        .filter { it.rule.kind.isSelectableEntryKind() }
-        .groupBy { it.readableLabel() }
+        .filter { it.rule.kind.isSelectableEntryKind() && it.rule.kind != IntentKind.PROCESS_TEXT }
+        .groupBy(labelOf)
         .filterValues { it.size > 1 }
         .keys
     val expandedClasses = rememberV2bExpandedKeys()
@@ -162,7 +168,7 @@ fun EntryDimension(
             top = 4.dp,
             bottom = 24.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(V2Theme.Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item(key = "v2g_entry_actions") {
             Column(
@@ -223,7 +229,8 @@ fun EntryDimension(
             }
             V2bEntryRow(
                 candidate = candidate,
-                disambiguate = candidate.readableLabel() in duplicateTitles,
+                displayLabel = labelOf(candidate),
+                disambiguate = labelOf(candidate) in duplicateTitles,
                 checked = candidate.rule in selected,
                 enabled = !groupDisabled,
                 locked = locked,
@@ -262,31 +269,23 @@ fun EntryDimension(
         AdaptiveAlertDialog(
             onDismissRequest = { pendingMode = null },
             title = {
-                AdaptiveText(
-                    text = stringResource(R.string.v2g_display_mode_confirm_title),
-                    style = MaterialTheme.typography.titleMedium,
+                V2DialogHeader(
+                    icon = Icons.Rounded.Tune,
+                    tone = V2DialogTone.ACCENT,
+                    title = stringResource(R.string.v2g_display_mode_confirm_title),
+                    subtitle = stringResource(R.string.v2g_display_mode_confirm_message),
                 )
-            },
-            text = {
-                AdaptiveText(
-                    text = stringResource(R.string.v2g_display_mode_confirm_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            dismissButton = {
-                AdaptiveTextButton(onClick = { pendingMode = null }) {
-                    AdaptiveText(stringResource(R.string.common_cancel))
-                }
             },
             confirmButton = {
-                AdaptiveTextButton(
-                    onClick = {
+                V2DialogFooter(
+                    dismissLabel = stringResource(R.string.common_cancel),
+                    onDismiss = { pendingMode = null },
+                    confirmLabel = stringResource(R.string.common_ok),
+                    onConfirm = {
                         pendingMode = null
                         onDisplayModeChange?.invoke(target)
                     },
-                ) {
-                    AdaptiveText(stringResource(R.string.common_ok))
-                }
+                )
             },
         )
     }
@@ -432,19 +431,12 @@ private fun V2qPriorityRankDialog(
     AdaptiveAlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                AdaptiveText(
-                    text = stringResource(kind.titleRes()),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                AdaptiveText(
-                    text = appLabelOf(packageName),
-                    fontSize = V2Theme.Type.micro,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            V2DialogHeader(
+                icon = Icons.Rounded.Sort,
+                tone = V2DialogTone.ACCENT,
+                title = stringResource(kind.titleRes()),
+                subtitle = appLabelOf(packageName),
+            )
         },
         text = {
             Column(
@@ -452,49 +444,70 @@ private fun V2qPriorityRankDialog(
                     .fillMaxWidth()
                     .heightIn(max = 320.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                for (index in 0..current.size) {
-                    val label = if (index < current.size) {
-                        stringResource(
-                            R.string.v2q_priority_rank_taken,
-                            index + 1,
-                            appLabelOf(current[index]),
-                        )
-                    } else {
-                        stringResource(R.string.v2q_priority_rank_free, index + 1)
+                V2DialogList {
+                    for (index in 0..current.size) {
+                        val label = if (index < current.size) {
+                            stringResource(
+                                R.string.v2q_priority_rank_taken,
+                                index + 1,
+                                appLabelOf(current[index]),
+                            )
+                        } else {
+                            stringResource(R.string.v2q_priority_rank_free, index + 1)
+                        }
+                        Surface(
+                            onClick = { onPick(index) },
+                            color = androidx.compose.ui.graphics.Color.Transparent,
+                            shape = RoundedCornerShape(V2Theme.Radius.small),
+                        ) {
+                            V2DialogListRow {
+                                V2DialogIndexBadge((index + 1).toString().padStart(2, '0'))
+                                AdaptiveText(
+                                    text = label,
+                                    modifier = Modifier.weight(1f),
+                                    fontSize = V2Theme.Type.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.textPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (index < current.size || packageName in current) {
+                            AdaptiveHorizontalDivider(thickness = 0.5.dp, color = colors.border)
+                        }
                     }
-                    AdaptiveDropdownMenuItem(
-                        text = {
-                            AdaptiveText(
-                                text = label,
-                                fontSize = V2Theme.Type.body,
-                                color = colors.textPrimary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        onClick = { onPick(index) },
-                    )
-                }
-                if (packageName in current) {
-                    AdaptiveDropdownMenuItem(
-                        text = {
-                            AdaptiveText(
-                                text = stringResource(R.string.v2q_priority_remove),
-                                fontSize = V2Theme.Type.body,
-                                color = colors.accent,
-                                maxLines = 1,
-                            )
-                        },
-                        onClick = { onPick(null) },
-                    )
+                    if (packageName in current) {
+                        Surface(
+                            onClick = { onPick(null) },
+                            color = colors.down.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(V2Theme.Radius.small),
+                        ) {
+                            V2DialogListRow {
+                                V2DialogIndexBadge("×", modifier = Modifier.size(24.dp))
+                                AdaptiveText(
+                                    text = stringResource(R.string.v2q_priority_remove),
+                                    modifier = Modifier.weight(1f),
+                                    fontSize = V2Theme.Type.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.down,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
-            AdaptiveTextButton(onClick = onDismiss) {
-                AdaptiveText(stringResource(R.string.common_cancel))
+            V2GhostButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                AdaptiveText(
+                    text = stringResource(R.string.common_cancel),
+                    fontSize = V2Theme.Type.caption,
+                    color = colors.textSecondary,
+                )
             }
         },
     )
@@ -533,6 +546,7 @@ internal fun ComponentCandidate.readableLabel(): String {
 @Composable
 private fun V2bEntryRow(
     candidate: ComponentCandidate,
+    displayLabel: String,
     disambiguate: Boolean,
     checked: Boolean,
     enabled: Boolean,
@@ -546,15 +560,19 @@ private fun V2bEntryRow(
 ) {
     val unidentified = candidate.isUnidentifiedEntry()
     val selectable = enabled && !locked
+    val colors = V2Theme.colors()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(V2Theme.Radius.panel),
+        color = if (unidentified) colors.accent.copy(alpha = 0.06f) else colors.card,
+        contentColor = colors.textPrimary,
+        border = BorderStroke(1.dp, colors.border),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
     Column(
         modifier = Modifier.fillMaxWidth()
             .heightIn(min = V2Theme.minTouchTarget)
-            .then(
-                if (unidentified) Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                    .clip(RoundedCornerShape(V2Theme.Radius.tag))
-                    .background(V2Theme.colors().accent.copy(alpha = 0.06f))
-                else Modifier
-            )
             .then(
                 if (onLongClick != null) {
                     Modifier.combinedClickable(onClick = {}, onLongClick = onLongClick)
@@ -562,7 +580,7 @@ private fun V2bEntryRow(
                     Modifier
                 }
             )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
@@ -591,10 +609,10 @@ private fun V2bEntryRow(
                         // printing the same label several times.
                         stringResource(
                             R.string.v2b_entry_title_qualified,
-                            candidate.readableLabel(),
+                            displayLabel,
                             stringResource(candidate.rule.kind.titleRes()),
                         )
-                    } else candidate.readableLabel(),
+                    } else displayLabel,
                     fontSize = V2Theme.Type.body,
                     fontWeight = if (unidentified) FontWeight.Medium else null,
                     color = if (unidentified) V2Theme.colors().accent
@@ -637,6 +655,7 @@ private fun V2bEntryRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
     }
 }
 

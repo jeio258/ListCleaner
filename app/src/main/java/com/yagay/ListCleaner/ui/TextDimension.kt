@@ -1,5 +1,7 @@
 package com.yagay.ListCleaner.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,12 +19,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yagay.ListCleaner.R
@@ -76,17 +81,30 @@ internal fun TextDimension(
     onLockToggle: ((ComponentRule, Boolean) -> Unit)? = null,
     onResetDefault: (() -> Unit)? = null,
     busy: Boolean = false,
+    query: String = "",
+    onQueryChange: ((String) -> Unit)? = null,
+    @StringRes searchHintRes: Int = R.string.v2q_text_search_hint,
 ) {
     val expandedClasses = rememberV2bExpandedKeys()
+    val labelOf: (ComponentCandidate) -> String = { candidate ->
+        customTitleOf(candidate.rule).orEmpty().takeIf { it.isNotBlank() } ?: candidate.readableLabel()
+    }
     val visible = entries.filter { candidate ->
         val rule = candidate.rule
         val locked = rule.id in lockedKeys
-        when (filter) {
+        val matchesFilter = when (filter) {
             UiFilter.ALL -> true
             UiFilter.SHOW_SELECTED -> rule in committed
             UiFilter.HIDE_SELECTED -> rule !in committed
             UiFilter.LOCKED -> locked
         }
+        val needle = query.trim().lowercase()
+        matchesFilter && (needle.isEmpty() || sequenceOf(
+            labelOf(candidate),
+            candidate.rule.className,
+            candidate.rule.packageName,
+            candidate.appLabel,
+        ).any { it.lowercase().contains(needle) })
     }
     val hiddenCount = entries.count { it.rule in committed }
     val visibleEditable = visible.filter { it.rule.id !in lockedKeys }
@@ -97,7 +115,23 @@ internal fun TextDimension(
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (onQueryChange != null) {
+            item(key = "v2q_text_search") {
+                Box(Modifier.fillMaxWidth().padding(
+                    start = V2Theme.Spacing.md,
+                    end = V2Theme.Spacing.md,
+                    top = 4.dp,
+                )) {
+                    ComponentSearchField(
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        hintRes = searchHintRes,
+                    )
+                }
+            }
+        }
         item(key = "v2q_text_toolbar") {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(
@@ -147,7 +181,7 @@ internal fun TextDimension(
             val hidden = rule in committed
             V2qTextRow(
                 candidate = candidate,
-                title = customTitleOf(rule) ?: candidate.readableLabel(),
+                title = labelOf(candidate),
                 checked = rule in selected,
                 hidden = hidden,
                 locked = locked,
@@ -217,6 +251,7 @@ private fun TextActionRow(
                     if (allVisibleSelected) R.string.v2q_deselect_all else R.string.v2q_select_all
                 ),
                 fontSize = V2Theme.Type.micro,
+                fontWeight = FontWeight.Medium,
                 color = if (selectAllEnabled) colors.accent else colors.textSecondary,
                 maxLines = 1,
             )
@@ -236,12 +271,12 @@ private fun TextFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = V2Theme.colors()
     V2Chip(selected = selected, onClick = onClick) {
         AdaptiveText(
             text = label,
             fontSize = V2Theme.Type.micro,
-            color = if (selected) colors.accent else colors.textSecondary,
+            fontWeight = if (selected) FontWeight.SemiBold else null,
+            color = if (selected) V2Theme.colors().accent else V2Theme.colors().textSecondary,
             maxLines = 1,
         )
     }
@@ -267,10 +302,19 @@ private fun V2qTextRow(
 ) {
     val colors = V2Theme.colors()
     val selectable = !locked && !busy
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = V2Theme.Spacing.md),
+        shape = RoundedCornerShape(V2Theme.Radius.panel),
+        color = colors.card,
+        contentColor = colors.textPrimary,
+        border = BorderStroke(1.dp, colors.border),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
     Column(
         modifier = Modifier.fillMaxWidth()
             .heightIn(min = V2Theme.minTouchTarget)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
@@ -283,7 +327,7 @@ private fun V2qTextRow(
                 itemCount = itemCount,
                 enabled = !locked,
                 onMove = onMove,
-                contentDescriptionRes = R.string.v2q_priority_drag_handle,
+                contentDescriptionRes = R.string.v2q_text_drag_handle,
                 tint = colors.textSecondary,
             )
             AdaptiveTriStateCheckbox(
@@ -365,6 +409,7 @@ private fun V2qTextRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
     }
 }
 

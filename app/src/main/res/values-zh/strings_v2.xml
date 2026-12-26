@@ -20,7 +20,6 @@
     <string name="v2_app_card_stats">%1$d 条规则 · %2$d 个语义组</string>
     <string name="v2_app_card_hidden">%1$d 条已隐藏</string>
     <string name="v2_app_card_locked">已锁定</string>
-    <string name="v2_app_card_open">打开 %1$s</string>
 
     <!-- 筛选 -->
     <string name="v2_filter_all">全部</string>

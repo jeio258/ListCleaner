@@ -71,4 +71,6 @@
     <string name="v2c_drawer_item_notifications_desc">Channels, categories and live notifications</string>
     <string name="v2c_drawer_item_settings_title">Scan and list settings</string>
     <string name="v2d_settings_subtitle">Scanning policy and default list view</string>
+    <string name="v2c_impact_stat_apps_label">Apps</string>
+    <string name="v2c_impact_stat_rules_label">Rules</string>
 </resources>

@@ -1,7 +1,9 @@
 package com.yagay.ListCleaner.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -22,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -191,33 +194,44 @@ fun GlobalDrawer(
             ) {
                 AdaptiveText(
                     stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs)
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(top = V2Theme.Spacing.xs),
+                    shape = RoundedCornerShape(V2Theme.Radius.control),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
                 ) {
-                    AdaptiveIcon(
-                        Icons.Rounded.People,
-                        contentDescription = null,
-                        modifier = Modifier.size(V2Theme.Sizes.iconSize),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Column(Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.padding(V2Theme.Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xxs),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs)
+                        ) {
+                            AdaptiveIcon(
+                                Icons.Rounded.People,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            AdaptiveText(
+                                stringResource(R.string.v2c_drawer_current_space),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        AdaptiveText(currentSpace, style = MaterialTheme.typography.bodyLarge)
                         AdaptiveText(
-                            stringResource(R.string.v2c_drawer_current_space),
-                            style = MaterialTheme.typography.labelMedium,
+                            stringResource(R.string.v2c_drawer_space_hint),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        AdaptiveText(currentSpace, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                AdaptiveText(
-                    stringResource(R.string.v2c_drawer_space_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
             AdaptiveHorizontalDivider()
             Column(
@@ -250,16 +264,24 @@ private fun DrawerRow(item: DrawerItem, onClick: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = V2Theme.Sizes.rowHeight)
-                .padding(horizontal = V2Theme.Spacing.md, vertical = V2Theme.Spacing.xs),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.sm)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            AdaptiveIcon(
-                item.icon,
-                contentDescription = null,
-                modifier = Modifier.size(V2Theme.Sizes.iconSize),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(V2Theme.Radius.small))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                AdaptiveIcon(
+                    item.icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)

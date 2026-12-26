@@ -1,11 +1,14 @@
 package com.yagay.ListCleaner.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +32,16 @@ data class LabelRenameSpec(
     @StringRes val restoreRes: Int,
     val maxLength: Int,
     @StringRes val helpRes: Int? = null,
+)
+
+/** Share-menu entry label override for unidentified rows. */
+internal val EntryRenameSpec = LabelRenameSpec(
+    titleRes = R.string.v2b_entry_rename_title,
+    originalRes = R.string.v2b_entry_rename_original,
+    fieldRes = R.string.v2b_entry_rename_field,
+    countRes = R.string.v2b_entry_rename_count,
+    restoreRes = R.string.v2b_component_rename_restore,
+    maxLength = 64,
 )
 
 /** The system tile label spec: SystemUI accepts up to 64 characters. */
@@ -73,38 +86,38 @@ internal fun LabelRenameDialog(
     LaunchedEffect(componentName, currentName) { text = currentName.orEmpty() }
     val normalized = text.trim()
     val saved = currentName.orEmpty().trim()
+    val colors = V2Theme.colors()
     AdaptiveAlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            AdaptiveText(
-                stringResource(spec.titleRes),
-                style = MaterialTheme.typography.titleMedium,
+            V2DialogHeader(
+                icon = Icons.Rounded.NoteAdd,
+                tone = V2DialogTone.ACCENT,
+                title = stringResource(spec.titleRes),
+                subtitle = stringResource(spec.originalRes, itemLabel),
             )
         },
         text = {
             Column {
-                AdaptiveText(
-                    stringResource(spec.originalRes, itemLabel),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
                 spec.helpRes?.let { helpRes ->
                     AdaptiveText(
                         stringResource(helpRes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                        fontSize = V2Theme.Type.micro,
+                        color = colors.textSecondary,
                     )
                 }
                 if (componentName.isNotBlank()) {
                     AdaptiveText(
                         componentName,
-                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                        fontSize = V2Theme.Type.micro,
                         fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
                 AdaptiveOutlinedTextField(
                     value = text,
                     onValueChange = { next ->
@@ -119,27 +132,30 @@ internal fun LabelRenameDialog(
                     },
                     singleLine = true,
                 )
-            }
-        },
-        dismissButton = {
-            Row {
                 if (saved.isNotEmpty()) {
-                    AdaptiveTextButton(onClick = { onSave(null) }) {
-                        AdaptiveText(stringResource(spec.restoreRes))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        AdaptiveTextButton(onClick = { onSave(null) }) {
+                            AdaptiveText(
+                                text = stringResource(spec.restoreRes),
+                                fontSize = V2Theme.Type.caption,
+                                color = V2Theme.colors().accent,
+                            )
+                        }
                     }
-                }
-                AdaptiveTextButton(onClick = onDismiss) {
-                    AdaptiveText(stringResource(R.string.common_cancel))
                 }
             }
         },
         confirmButton = {
-            AdaptiveTextButton(
-                onClick = { onSave(normalized.ifEmpty { null }) },
-                enabled = normalized != saved,
-            ) {
-                AdaptiveText(stringResource(R.string.common_save))
-            }
+            V2DialogFooter(
+                dismissLabel = stringResource(R.string.common_cancel),
+                onDismiss = onDismiss,
+                confirmLabel = stringResource(R.string.common_save),
+                onConfirm = { onSave(normalized.ifEmpty { null }) },
+                confirmEnabled = normalized != saved,
+            )
         },
     )
 }

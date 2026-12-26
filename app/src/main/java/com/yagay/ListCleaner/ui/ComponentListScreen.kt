@@ -1,6 +1,7 @@
 package com.yagay.ListCleaner.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -243,7 +246,12 @@ internal fun ComponentListScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(
+                    start = V2Theme.Spacing.md,
+                    end = V2Theme.Spacing.md,
+                    bottom = 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 itemsIndexed(
                     items = visible,
@@ -317,12 +325,18 @@ private fun ComponentRow(
     val checked = item.key in selectedKeys
     val selectableNow = selectable && item.available && !locked && !busy
     val canEdit = item.available && !locked && !busy
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(V2Theme.Radius.panel),
+        color = colors.card,
+        contentColor = colors.textPrimary,
+        border = BorderStroke(1.dp, colors.border),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(
-            horizontal = V2Theme.Spacing.md,
-            vertical = 2.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (row.appLabel.isNotBlank() || row.packageName.isNotBlank()) {
             AdaptiveText(
@@ -462,6 +476,7 @@ private fun ComponentRow(
                 }
             }
         }
+    }
     }
 }
 

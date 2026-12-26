@@ -1,12 +1,14 @@
 package com.yagay.ListCleaner.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -117,6 +119,8 @@ internal object V2Theme {
         /** Inline tag and compact rename chip. */
         val tag: Dp = 6.dp
         val chip: Dp = 999.dp
+        /** App-owned modal surface; matches the dialog redesign token. */
+        val dialog: Dp = 26.dp
     }
 
     /**
@@ -186,15 +190,41 @@ internal fun V2PrimaryButton(
     val colors = V2Theme.colors()
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = V2Theme.minTouchTarget),
+        modifier = modifier.heightIn(min = 42.dp),
         enabled = enabled,
         shape = RoundedCornerShape(V2Theme.Radius.small),
         color = colors.accent,
         contentColor = colors.onAccent,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = V2Theme.Spacing.md),
+            modifier = Modifier.padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            content = content,
+        )
+    }
+}
+
+/** Destructive filled action; uses the semantic error role, never the accent. */
+@Composable
+internal fun V2DangerButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 42.dp),
+        enabled = enabled,
+        shape = RoundedCornerShape(V2Theme.Radius.small),
+        color = MaterialTheme.colorScheme.error,
+        contentColor = MaterialTheme.colorScheme.onError,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
             content = content,
         )
     }
@@ -211,7 +241,7 @@ internal fun V2GhostButton(
     val colors = V2Theme.colors()
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = V2Theme.minTouchTarget),
+        modifier = modifier.heightIn(min = 42.dp),
         enabled = enabled,
         shape = RoundedCornerShape(V2Theme.Radius.small),
         color = Color.Transparent,
@@ -219,8 +249,9 @@ internal fun V2GhostButton(
         border = BorderStroke(1.dp, colors.border),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = V2Theme.Spacing.md),
+            modifier = Modifier.padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
             content = content,
         )
     }
@@ -237,14 +268,14 @@ internal fun V2Chip(
     val colors = V2Theme.colors()
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = V2Theme.minTouchTarget),
+        modifier = modifier.heightIn(min = 34.dp),
         shape = RoundedCornerShape(V2Theme.Radius.chip),
         color = if (selected) colors.accentSoft else colors.chipBackground,
         contentColor = if (selected) colors.accent else colors.textSecondary,
         border = BorderStroke(1.dp, if (selected) colors.accent else colors.border),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = V2Theme.Spacing.sm),
+            modifier = Modifier.padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) { label() }
     }

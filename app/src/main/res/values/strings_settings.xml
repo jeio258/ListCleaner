@@ -13,8 +13,6 @@
     <string name="settings_filter_unselected">Unselected</string>
     <string name="settings_filter_selected">Selected</string>
     <string name="settings_filter_locked">Locked</string>
-    <string name="settings_app_user">User apps</string>
-    <string name="settings_app_system">System apps</string>
     <string name="settings_defaults_help">Start page and default filters apply when the relevant page is reopened (some changes may require restarting the app).</string>
     <string name="settings_scan_mode">Component scan strategy</string>
     <string name="settings_scan_smart">Smart</string>

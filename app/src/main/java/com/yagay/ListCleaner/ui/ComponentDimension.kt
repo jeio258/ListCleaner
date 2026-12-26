@@ -23,8 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yagay.ListCleaner.R
 import com.yagay.ListCleaner.data.CleanupKind
 import com.yagay.ListCleaner.domain.AppType
@@ -369,15 +371,28 @@ internal fun ComponentRootNoticeDialog(notice: String, onDismiss: () -> Unit) {
     AdaptiveAlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            AdaptiveText(
-                stringResource(R.string.v2b_component_root_title),
-                style = MaterialTheme.typography.titleMedium,
+            V2DialogHeader(
+                icon = Icons.Rounded.WarningAmber,
+                tone = V2DialogTone.WARN,
+                title = stringResource(R.string.v2b_component_root_title),
             )
         },
-        text = { AdaptiveText(notice, style = MaterialTheme.typography.bodyMedium) },
+        text = {
+            AdaptiveText(
+                text = notice,
+                fontSize = V2Theme.Type.caption,
+                color = V2Theme.colors().textSecondary,
+                lineHeight = 19.sp,
+            )
+        },
         confirmButton = {
-            AdaptiveTextButton(onClick = onDismiss) {
-                AdaptiveText(stringResource(R.string.v2b_component_root_ack))
+            V2PrimaryButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                AdaptiveText(
+                    text = stringResource(R.string.v2b_component_root_ack),
+                    fontSize = V2Theme.Type.caption,
+                    fontWeight = FontWeight.SemiBold,
+                    color = V2Theme.colors().onAccent,
+                )
             }
         },
     )

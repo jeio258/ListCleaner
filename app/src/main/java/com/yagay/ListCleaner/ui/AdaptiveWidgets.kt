@@ -31,11 +31,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -50,7 +51,7 @@ internal fun AdaptiveTextButton(
     onClick = onClick,
     modifier = modifier,
     enabled = enabled,
-    shape = RectangleShape,
+    shape = RoundedCornerShape(V2Theme.Radius.small),
     colors = MaterialActionColors.text(),
     contentPadding = contentPadding, content = content
 )
@@ -65,7 +66,7 @@ internal fun AdaptiveOutlinedButton(
 ) = OutlinedButton(
     onClick = onClick, modifier = modifier,
     enabled = enabled,
-    shape = RectangleShape,
+    shape = RoundedCornerShape(V2Theme.Radius.small),
     colors = if (danger) MaterialActionColors.dangerOutlined() else MaterialActionColors.outlined(),
     border = if (danger) MaterialActionColors.dangerOutlinedBorder() else MaterialActionColors.outlinedBorder(enabled),
     content = content
@@ -93,60 +94,7 @@ internal fun AdaptiveBackButton(
     }
 }
 
-@Composable
-internal fun FlatUnderlineTab(
-    selected: Boolean,
-    onClick: () -> Unit,
-    label: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    leadingIcon: @Composable (() -> Unit)? = null
-) {
-    // Shared flat tabs for system preview and app visibility: no capsules.
-    Surface(
-        onClick = onClick, modifier = modifier,
-        enabled = enabled, shape = RectangleShape,
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant
-    ) {
-        Column {
-            Row(
-                Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                leadingIcon?.invoke()
-                label()
-            }
-            Box(
-                Modifier.fillMaxWidth().height(2.dp).background(
-                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
-                )
-            )
-        }
-    }
-}
-
-/** Filter/scoped choices delegate to the same flat tab as palette settings. */
-@Composable
-internal fun AdaptiveFilterChip(
-    selected: Boolean,
-    onClick: () -> Unit,
-    label: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    leadingIcon: @Composable (() -> Unit)? = null
-) {
-    FlatUnderlineTab(
-        selected = selected,
-        onClick = onClick,
-        label = label,
-        modifier = modifier,
-        enabled = enabled,
-        leadingIcon = leadingIcon
-    )
-}
+/** Filter and sort chips are rounded, accent-tinted pills; the shared chip lives in V2Theme. */
 
 @Composable
 internal fun AdaptiveTriStateCheckbox(
@@ -191,7 +139,7 @@ internal fun AdaptiveButton(
 ) = Button(
     onClick = onClick, modifier = modifier,
     enabled = enabled,
-    shape = RectangleShape,
+    shape = RoundedCornerShape(V2Theme.Radius.small),
     colors = MaterialActionColors.filled(),
     content = content
 )
@@ -249,16 +197,24 @@ internal fun <T> OptionChips(
     labelRes: (T) -> Int,
     onSelect: (T) -> Unit,
 ) {
+    val colors = V2Theme.colors()
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         options.forEach { option ->
-            AdaptiveFilterChip(
+            V2Chip(
                 selected = option == selected,
                 onClick = { onSelect(option) },
-                label = { AdaptiveText(stringResource(labelRes(option))) },
-            )
+            ) {
+                AdaptiveText(
+                    stringResource(labelRes(option)),
+                    fontSize = V2Theme.Type.caption,
+                    fontWeight = if (option == selected) FontWeight.SemiBold else null,
+                    color = if (option == selected) colors.accent else colors.textSecondary,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

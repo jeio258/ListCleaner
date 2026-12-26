@@ -13,6 +13,8 @@
     <string name="v2q_text_reset_confirm">Restore every text entry to the system default? Hidden entries, custom names and the order are cleared; this cannot be undone automatically.</string>
     <string name="v2q_text_search_hint">Filter text entries or apps</string>
     <string name="v2q_text_drag_handle">Drag to reorder text entries</string>
-    <string name="v2q_text_global_count">%1$d text entries · %2$d hidden</string>
     <string name="v2q_text_global_empty">No App registers a text selection menu entry.</string>
+    <string name="v2q_text_card_stats">%1$d text entries</string>
+    <string name="v2q_text_card_hidden">%1$d hidden</string>
+    <string name="v2q_text_app_search_hint">Filter text entries in this app</string>
 </resources>

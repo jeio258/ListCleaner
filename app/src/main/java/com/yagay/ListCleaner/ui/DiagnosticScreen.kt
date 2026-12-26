@@ -1,6 +1,7 @@
 package com.yagay.ListCleaner.ui
 
 import com.yagay.ListCleaner.BuildConfig
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,10 +20,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yagay.ListCleaner.R
 import com.yagay.ListCleaner.ui.AdaptiveBackButton
 import com.yagay.ListCleaner.ui.AdaptiveCircularProgressIndicator
@@ -260,37 +263,63 @@ private fun UnconfirmedWarningCard() {
 
 @Composable
 private fun MetricsCard(queryHits: Long, visibilityHits: Long, orderHits: Long) {
+    val colors = V2Theme.colors()
     V2cCard {
         V2cSectionTitle(stringResource(R.string.v2c_diagnostic_metrics_section))
-        MetricRow(stringResource(R.string.v2c_diagnostic_query_hits), queryHits)
-        MetricRow(stringResource(R.string.v2c_diagnostic_visibility_hits), visibilityHits)
-        MetricRow(stringResource(R.string.v2c_diagnostic_order_hits), orderHits)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            MetricTile(
+                value = queryHits.toString(),
+                label = stringResource(R.string.v2c_diagnostic_query_hits),
+                modifier = Modifier.weight(1f),
+            )
+            MetricTile(
+                value = visibilityHits.toString(),
+                label = stringResource(R.string.v2c_diagnostic_visibility_hits),
+                modifier = Modifier.weight(1f),
+            )
+            MetricTile(
+                value = orderHits.toString(),
+                label = stringResource(R.string.v2c_diagnostic_order_hits),
+                modifier = Modifier.weight(1f),
+            )
+        }
         // Ordering and chooser work run outside system_server, so the counters cannot
         // be read as a liveness signal on their own.
         AdaptiveText(
             stringResource(R.string.v2c_diagnostic_metrics_note),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = colors.textSecondary,
         )
     }
 }
 
 @Composable
-private fun MetricRow(label: String, value: Long) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs)
+private fun MetricTile(value: String, label: String, modifier: Modifier = Modifier) {
+    val colors = V2Theme.colors()
+    Column(
+        modifier = modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(V2Theme.Radius.small))
+            .background(colors.chipBackground)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         AdaptiveText(
-            label,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium
+            text = value,
+            fontSize = 17.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = colors.textPrimary,
+            maxLines = 1,
         )
         AdaptiveText(
-            value.toString(),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary
+            text = label,
+            fontSize = 10.sp,
+            color = colors.textSecondary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2,
         )
     }
 }
@@ -405,36 +434,52 @@ private fun ExportCard(
     onExport: (Boolean) -> Unit,
     onCopySummary: (() -> Unit)?,
 ) {
+    val colors = V2Theme.colors()
     V2cCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AdaptiveTextButton(
+            V2GhostButton(
                 onClick = { onExport(false) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
-                AdaptiveText(stringResource(R.string.v2c_diagnostic_export_summary))
+                AdaptiveText(
+                    stringResource(R.string.v2c_diagnostic_export_summary),
+                    fontSize = V2Theme.Type.caption,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                )
             }
-            AdaptiveTextButton(
+            V2PrimaryButton(
                 onClick = { onExport(true) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
-                AdaptiveText(stringResource(R.string.v2c_diagnostic_export_full))
+                AdaptiveText(
+                    stringResource(R.string.v2c_diagnostic_export_full),
+                    fontSize = V2Theme.Type.caption,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    color = colors.onAccent,
+                    maxLines = 1,
+                )
             }
         }
         if (onCopySummary != null) {
-            AdaptiveTextButton(
+            V2GhostButton(
                 onClick = onCopySummary,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                AdaptiveText(stringResource(R.string.v2m_copy_summary))
+                AdaptiveText(
+                    stringResource(R.string.v2m_copy_summary),
+                    fontSize = V2Theme.Type.caption,
+                    color = colors.textPrimary,
+                )
             }
         }
         AdaptiveText(
             stringResource(R.string.v2c_diagnostic_export_full_warning),
             style = MaterialTheme.typography.bodySmall,
-            color = V2Theme.colors().statusWarning
+            color = colors.statusWarning
         )
     }
 }

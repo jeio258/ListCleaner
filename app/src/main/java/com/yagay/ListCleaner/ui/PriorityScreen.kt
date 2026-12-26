@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -94,29 +96,23 @@ fun PriorityScreen(
         AdaptiveAlertDialog(
             onDismissRequest = { conflict = false },
             title = {
-                AdaptiveText(
-                    stringResource(R.string.v2h_priority_conflict_title),
-                    style = MaterialTheme.typography.titleMedium,
+                V2DialogHeader(
+                    icon = Icons.Rounded.WarningAmber,
+                    tone = V2DialogTone.WARN,
+                    title = stringResource(R.string.v2h_priority_conflict_title),
+                    subtitle = stringResource(R.string.v2h_priority_conflict_body),
                 )
-            },
-            text = {
-                AdaptiveText(
-                    stringResource(R.string.v2h_priority_conflict_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            dismissButton = {
-                AdaptiveTextButton(onClick = { conflict = false }) {
-                    AdaptiveText(stringResource(R.string.common_cancel))
-                }
             },
             confirmButton = {
-                AdaptiveTextButton(onClick = {
-                    conflict = false
-                    onReload()
-                }) {
-                    AdaptiveText(stringResource(R.string.v2h_priority_conflict_reload))
-                }
+                V2DialogFooter(
+                    dismissLabel = stringResource(R.string.common_cancel),
+                    onDismiss = { conflict = false },
+                    confirmLabel = stringResource(R.string.v2h_priority_conflict_reload),
+                    onConfirm = {
+                        conflict = false
+                        onReload()
+                    },
+                )
             },
         )
     }
@@ -256,9 +252,6 @@ fun PriorityScreen(
                             itemCount = size,
                             onMove = onMove,
                         )
-                        AdaptiveHorizontalDivider(
-                            modifier = Modifier.padding(horizontal = V2Theme.Spacing.md)
-                        )
                     }
                 }
             }
@@ -279,11 +272,20 @@ private fun PriorityAppRow(
     itemCount: Int,
     onMove: (from: Int, to: Int) -> Unit,
 ) {
+    val cardColors = V2Theme.colors()
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = V2Theme.Spacing.md, vertical = 3.dp),
+        shape = RoundedCornerShape(V2Theme.Radius.panel),
+        color = cardColors.card,
+        border = BorderStroke(1.dp, cardColors.border),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = V2Theme.Sizes.rowHeight)
-            .padding(horizontal = V2Theme.Spacing.xs, vertical = V2Theme.Spacing.xs),
+            .padding(horizontal = V2Theme.Spacing.sm, vertical = V2Theme.Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs)
     ) {
@@ -335,5 +337,6 @@ private fun PriorityAppRow(
                 modifier = Modifier.size(V2Theme.Sizes.iconSize)
             )
         }
+    }
     }
 }

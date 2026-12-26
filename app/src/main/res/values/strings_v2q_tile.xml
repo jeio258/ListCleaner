@@ -5,4 +5,8 @@
     <string name="v2q_tile_drag_handle">Reorder tile</string>
     <string name="v2q_tile_empty">No app registers a Quick Settings tile.</string>
     <string name="v2q_tile_rename">Rename</string>
+    <string name="v2q_tile_card_stats">%1$d tiles</string>
+    <string name="v2q_tile_card_disabled">%1$d disabled</string>
+    <string name="v2q_tile_app_search_hint">Filter tiles in this app</string>
+    <string name="v2q_tile_app_empty">This app registers no Quick Settings tile.</string>
 </resources>

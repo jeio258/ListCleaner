@@ -2,6 +2,7 @@ package com.yagay.ListCleaner.ui
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yagay.ListCleaner.R
 
 /**
@@ -80,34 +82,30 @@ internal fun ResetDefaultAction(
         AdaptiveAlertDialog(
             onDismissRequest = { confirming = false },
             title = {
-                AdaptiveText(
-                    text = stringResource(R.string.v2q_reset_default),
-                    fontSize = V2Theme.Type.body,
-                    fontWeight = V2Theme.Type.emphasisWeight,
-                    color = colors.textPrimary,
+                V2DialogHeader(
+                    icon = Icons.Rounded.Refresh,
+                    tone = V2DialogTone.ACCENT,
+                    title = stringResource(R.string.v2q_reset_default),
                 )
             },
             text = {
                 AdaptiveText(
                     text = stringResource(confirmRes),
                     fontSize = V2Theme.Type.caption,
-                    color = colors.textSecondary,
+                    color = V2Theme.colors().textSecondary,
+                    lineHeight = 19.sp,
                 )
             },
-            dismissButton = {
-                AdaptiveTextButton(onClick = { confirming = false }) {
-                    AdaptiveText(stringResource(R.string.common_cancel))
-                }
-            },
             confirmButton = {
-                AdaptiveTextButton(
-                    onClick = {
+                V2DialogFooter(
+                    dismissLabel = stringResource(R.string.common_cancel),
+                    onDismiss = { confirming = false },
+                    confirmLabel = stringResource(R.string.common_ok),
+                    onConfirm = {
                         confirming = false
                         onConfirm()
                     },
-                ) {
-                    AdaptiveText(stringResource(R.string.common_ok))
-                }
+                )
             },
         )
     }

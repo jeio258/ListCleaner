@@ -440,37 +440,37 @@ private fun FilterRow(
         AdaptiveAlertDialog(
             onDismissRequest = { confirmingRestore = false },
             title = {
-                AdaptiveText(
-                    text = stringResource(R.string.v2k_danger_confirm_title),
-                    fontSize = V2Theme.Type.body,
-                    fontWeight = V2Theme.Type.emphasisWeight,
-                    color = colors.textPrimary,
+                V2DialogHeader(
+                    icon = Icons.Rounded.WarningAmber,
+                    tone = V2DialogTone.WARN,
+                    title = stringResource(R.string.v2k_danger_confirm_title),
+                    subtitle = stringResource(R.string.v2k_danger_confirm_body, selectedRules.size),
                 )
             },
             text = {
-                AdaptiveText(
-                    text = stringResource(R.string.v2k_danger_confirm_body, selectedRules.size),
-                    fontSize = V2Theme.Type.caption,
-                    color = colors.textSecondary,
+                V2DialogStatRow(
+                    stats = listOf(
+                        selectedRules.size.toString() to stringResource(R.string.v2c_impact_stat_rules_label),
+                        selectedRules.map { it.packageName }.distinct().size.toString() to
+                            stringResource(R.string.v2c_impact_stat_apps_label),
+                    ),
                 )
             },
-            dismissButton = {
-                AdaptiveTextButton(onClick = { confirmingRestore = false }) {
-                    AdaptiveText(stringResource(R.string.common_cancel))
-                }
-            },
             confirmButton = {
-                AdaptiveTextButton(
-                    onClick = {
+                V2DialogFooter(
+                    dismissLabel = stringResource(R.string.common_cancel),
+                    onDismiss = { confirmingRestore = false },
+                    confirmLabel = stringResource(
+                        R.string.v2k_danger_confirm_action,
+                        selectedRules.size,
+                    ),
+                    onConfirm = {
                         confirmingRestore = false
                         restoreAll(selectedRules.toList())
                     },
-                    enabled = selectedRules.isNotEmpty(),
-                ) {
-                    AdaptiveText(
-                        stringResource(R.string.v2k_danger_confirm_action, selectedRules.size),
-                    )
-                }
+                    confirmEnabled = selectedRules.isNotEmpty(),
+                    danger = true,
+                )
             },
         )
     }
@@ -487,17 +487,14 @@ private fun AppActionsDialog(
     AdaptiveAlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            AdaptiveText(
-                text = appLabel,
-                fontSize = V2Theme.Type.body,
-                fontWeight = V2Theme.Type.emphasisWeight,
-                color = colors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+            V2DialogHeader(
+                icon = Icons.Rounded.Apps,
+                tone = V2DialogTone.INFO,
+                title = appLabel,
             )
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            V2DialogList {
                 AppActionRow(
                     label = stringResource(
                         if (pinned) R.string.v2q_list_unpin else R.string.v2q_list_pin
@@ -507,8 +504,12 @@ private fun AppActionsDialog(
             }
         },
         confirmButton = {
-            AdaptiveTextButton(onClick = onDismiss) {
-                AdaptiveText(stringResource(R.string.common_cancel))
+            V2GhostButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                AdaptiveText(
+                    text = stringResource(R.string.common_cancel),
+                    fontSize = V2Theme.Type.caption,
+                    color = colors.textSecondary,
+                )
             }
         },
     )
@@ -523,18 +524,29 @@ private fun AppActionRow(
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RectangleShape,
-        color = Color.Transparent,
+        shape = RoundedCornerShape(V2Theme.Radius.small),
+        color = colors.chipBackground,
+        contentColor = colors.textPrimary,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()
                 .heightIn(min = V2Theme.minTouchTarget)
-                .padding(horizontal = V2Theme.Spacing.xs),
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            AdaptiveIcon(
+                Icons.Rounded.Apps,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = colors.textSecondary,
+            )
             AdaptiveText(
                 text = label,
-                fontSize = V2Theme.Type.body,
+                fontSize = V2Theme.Type.caption,
+                fontWeight = V2Theme.Type.emphasisWeight,
                 color = colors.textPrimary,
                 maxLines = 1,
             )

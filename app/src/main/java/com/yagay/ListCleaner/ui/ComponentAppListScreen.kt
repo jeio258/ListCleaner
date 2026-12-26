@@ -399,7 +399,6 @@ private fun ComponentStatusFilterRow(
  * component-specific, because a component is not a rule and a kind is not a semantic group.
  * Long-press does nothing here: there is no pin menu on this tab.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ComponentAppCard(
     card: ComponentAppCardUi,
@@ -407,139 +406,22 @@ private fun ComponentAppCard(
     modifier: Modifier = Modifier,
     onLockToggle: (() -> Unit)? = null,
 ) {
-    val colors = V2Theme.colors()
-    Surface(
-        modifier = modifier.fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = {}),
-        shape = RoundedCornerShape(V2Theme.Radius.card),
-        color = colors.card,
-        contentColor = colors.textPrimary,
-        border = BorderStroke(1.dp, colors.border),
-    ) {
-        Column(
-            modifier = Modifier.padding(V2Theme.Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(V2Theme.Spacing.xs),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (UiPreferencesRuntime.current.showAppIcons) {
-                    ComponentAppIcon(icon = card.appIcon, appLabel = card.appLabel)
-                }
-                Box(Modifier.weight(1f))
-                if (onLockToggle != null) {
-                    ComponentAppLockToggle(locked = card.locked, onToggle = onLockToggle)
-                } else if (card.locked) {
-                    AdaptiveIcon(
-                        Icons.Rounded.Lock,
-                        stringResource(R.string.v2_app_card_locked),
-                        Modifier.size(16.dp),
-                        colors.accent,
-                    )
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                AdaptiveText(
-                    text = card.appLabel,
-                    fontSize = V2Theme.Type.body,
-                    fontWeight = V2Theme.Type.emphasisWeight,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (UiPreferencesRuntime.current.showPackageNames) {
-                    AdaptiveText(
-                        text = card.packageName,
-                        fontSize = V2Theme.Type.micro,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                AdaptiveText(
-                    text = stringResource(
-                        R.string.v2q_comp_card_stats,
-                        card.componentCount,
-                        card.kindCount,
-                    ),
-                    fontSize = V2Theme.Type.micro,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .padding(top = V2Theme.Spacing.xxs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AdaptiveText(
-                    text = stringResource(
-                        R.string.v2q_comp_card_disabled,
-                        card.disabledCount,
-                    ),
-                    modifier = Modifier.weight(1f),
-                    fontSize = V2Theme.Type.micro,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                )
-                AdaptiveIcon(
-                    Icons.Rounded.ChevronRight,
-                    stringResource(R.string.v2_app_card_open, card.appLabel),
-                    Modifier.size(18.dp),
-                    colors.textSecondary,
-                )
-            }
-        }
-    }
-}
-
-/** App-level lock control with its own 44dp target, independent of the card click. */
-@Composable
-private fun ComponentAppLockToggle(
-    locked: Boolean,
-    onToggle: () -> Unit,
-) {
-    val colors = V2Theme.colors()
-    Box(
-        modifier = Modifier
-            .size(V2Theme.minTouchTarget)
-            .clickable(role = Role.Button, onClick = onToggle),
-        contentAlignment = Alignment.Center,
-    ) {
-        AdaptiveIcon(
-            if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-            stringResource(if (locked) R.string.v2g_app_unlock else R.string.v2g_app_lock),
-            Modifier.size(18.dp),
-            if (locked) colors.accent else colors.textSecondary,
-        )
-    }
-}
-
-@Composable
-private fun ComponentAppIcon(icon: Bitmap?, appLabel: String) {
-    val colors = V2Theme.colors()
-    Box(
-        modifier = Modifier.size(36.dp)
-            .clip(RoundedCornerShape(V2Theme.Radius.small))
-            .background(colors.chipBackground),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (icon != null) {
-            Image(
-                bitmap = icon.asImageBitmap(),
-                contentDescription = stringResource(R.string.app_icon_description, appLabel),
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit,
-            )
-        } else {
-            AdaptiveText(
-                text = appLabel.trim().take(1).ifBlank { "?" },
-                fontSize = V2Theme.Type.body,
-                fontWeight = V2Theme.Type.emphasisWeight,
-                color = colors.textSecondary,
-                maxLines = 1,
-            )
-        }
-    }
+    LibraryAppCard(
+        appLabel = card.appLabel,
+        packageName = card.packageName,
+        icon = card.appIcon,
+        stats = listOf(
+            V2AppStat(stringResource(R.string.v2q_comp_card_stats, card.componentCount, card.kindCount)),
+            V2AppStat(
+                stringResource(R.string.v2q_comp_card_disabled, card.disabledCount),
+                if (card.disabledCount > 0) V2AppStatTone.WARN else V2AppStatTone.OK,
+            ),
+        ),
+        locked = card.locked,
+        onClick = onClick,
+        modifier = modifier,
+        onLockToggle = onLockToggle,
+    )
 }
 
 @Composable

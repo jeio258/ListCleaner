@@ -31,7 +31,8 @@ for name in RETIRED_FILES:
     if (root / name).exists():
         errors.append(f"{name}: retired shell file is back; the object-first UI replaced it")
 
-RETIRED_SYMBOLS = ("Destination.", "NavigationBar(", "NavigationBarItem(", "BottomNavigation")
+RETIRED_SYMBOLS = ("Destination.", "NavigationBar(", "NavigationBarItem(", "BottomNavigation",
+                   "TextHomePage(", "TileHomePage(", "allTextRuleIds(")
 for file in sorted(root.glob("*.kt")):
     source = file.read_text(encoding="utf-8")
     for line_no, line in enumerate(source.splitlines(), 1):
@@ -61,7 +62,7 @@ v2_required = {
     "AppListScreen.kt": ["fun AppListScreen(", "UiFilter", "orderAppsByPinThenName",
                          "appDimensionCount", "showLockFilter"],
     "AppControlPanel.kt": ["fun AppControlPanel(", "enum class Dimension",
-                           "SaveableStateHolder", "V2bDimensionSwitch("],
+                           "SaveableStateHolder", "V2bDimensionSwitch(", "Dimension.TILE"],
     "EntryDimension.kt": ["fun EntryDimension(", "entryGroup()", "readableLabel()"],
     "ComponentDimension.kt": ["fun ComponentDimension(", "ComponentItemUi", "selectedKeys"],
     "GlobalDrawer.kt": ["fun GlobalDrawer(", "DrawerItemId", "rememberGlobalDrawerItems("],
@@ -107,14 +108,17 @@ for file in sorted(root.glob("*.kt")):
 
 # 5) Shared popup geometry must stay flat.
 popups = (root / "AdaptivePopups.kt").read_text(encoding="utf-8")
-for expected in ("shape = RectangleShape", "shadowElevation = 0.dp",
+for expected in ("shape = RoundedCornerShape(V2Theme.Radius.dialog)", "shadowElevation = 0.dp",
                  "tonalElevation = 0.dp", "border = BorderStroke(",
                  "FlatPopupMenu(",
                  "FlatPopupFooter(", "PopupPositionProvider", "PopupProperties("):
     if expected not in popups:
         errors.append(f"AdaptivePopups.kt: shared modal geometry missing {expected}")
-if "RoundedCornerShape" in popups:
-    errors.append("AdaptivePopups.kt: rounded global dialog still active")
+dialogs = (root / "V2DialogWidgets.kt").read_text(encoding="utf-8")
+for expected in ("fun V2DialogHeader(", "fun V2DialogStatRow(", "fun V2DialogList(",
+                 "fun V2DialogFooter("):
+    if expected not in dialogs:
+        errors.append(f"V2DialogWidgets.kt: shared dialog component missing {expected}")
 if "import androidx.compose.material3.DropdownMenu\n" in popups:
     errors.append("AdaptivePopups.kt: old Material DropdownMenu used")
 
@@ -136,7 +140,7 @@ for name, needles in {
 # implementation and the tile/text rows rendered from the same component row.
 structure = {
     "ui/HomeTabs.kt": ["enum class HomeTab", "SHARE_MENU", "COMPONENT", "TILE", "TEXT",
-                       "fun HomeTabBar(", "fun HomeTabPage("],
+                       "fun HomeTabBar("],
     "ui/ComponentListScreen.kt": ["fun ComponentListScreen(", "data class ComponentRowUi(",
                                   "fun componentRowMatches(", "ReorderHandle(",
                                   "V2bClassName(", "V2bTag("],
@@ -145,10 +149,11 @@ structure = {
     "ui/ComponentDimension.kt": ["fun ComponentDimension(", "ComponentItemUi", "selectedKeys",
                                  "fun ComponentFilterRow(", "labelOf:",
                                  "fun componentReadableLabel(", "isLetterOrDigit()"],
-    "ui/MainActivity.kt": ["HomeTab.TEXT -> TextHomePage(", "HomeTab.TILE -> TileHomePage(",
-                           "private fun textRows(", "private fun tileRows(",
-                           "tileLabels = systemUi.tileLabels",
-                           "HomeTabPage("],
+    "ui/FeatureAppListScreens.kt": ["fun FeatureAppListScreen(", "data class FeatureAppCardUi(",
+                                   "fun featureCardMatches("],
+    "ui/MainActivity.kt": ["HomeTab.TEXT -> FeatureAppListScreen(", "HomeTab.TILE -> FeatureAppListScreen(",
+                           "private fun textFeatureCards(", "private fun tileFeatureCards(",
+                           "private fun tileRows("],
 }
 for name, needles in structure.items():
     path = root / Path(name).name

@@ -5,4 +5,8 @@
     <string name="v2q_tile_drag_handle">拖动排序磁贴</string>
     <string name="v2q_tile_empty">没有应用注册快捷设置磁贴。</string>
     <string name="v2q_tile_rename">命名</string>
+    <string name="v2q_tile_card_stats">%1$d 个磁贴</string>
+    <string name="v2q_tile_card_disabled">%1$d 个已禁用</string>
+    <string name="v2q_tile_app_search_hint">筛选此应用的磁贴</string>
+    <string name="v2q_tile_app_empty">该应用没有注册快捷设置磁贴。</string>
 </resources>

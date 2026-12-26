@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -58,11 +58,11 @@ internal fun AdaptiveAlertDialog(
     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
         Surface(
             modifier = modifier.fillMaxWidth().heightIn(max = maxDialogHeight),
-            shape = RectangleShape,
+            shape = RoundedCornerShape(V2Theme.Radius.dialog),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
-            border = BorderStroke(0.5.dp, MaterialFlatPalette.outline())
+            border = BorderStroke(1.dp, V2Theme.colors().border)
         ) {
             Column {
                 Column(
@@ -71,24 +71,33 @@ internal fun AdaptiveAlertDialog(
                 ) {
                     if (icon != null) {
                         Box(
-                            Modifier.fillMaxWidth().padding(top = 16.dp),
+                            Modifier.fillMaxWidth().padding(top = 20.dp),
                             contentAlignment = Alignment.Center
                         ) { icon() }
                     }
                     if (title != null) {
                         Box(Modifier.fillMaxWidth().padding(
-                            start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp
+                            start = 20.dp, end = 20.dp,
+                            top = if (icon != null) 12.dp else 20.dp,
+                            bottom = if (text != null) 8.dp else 4.dp,
                         )) { title() }
                     }
                     if (text != null) {
                         Box(Modifier.fillMaxWidth().padding(
-                            start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp
+                            start = 20.dp, end = 20.dp,
+                            top = if (title != null) 2.dp else 18.dp,
+                            bottom = 10.dp,
                         )) { text() }
                     }
                 }
                 FlatPopupFooter {
-                    dismissButton?.invoke()
-                    confirmButton()
+                    val dismiss = dismissButton
+                    if (dismiss != null) {
+                        Box(Modifier.weight(1f)) { dismiss() }
+                        Box(Modifier.weight(1f)) { confirmButton() }
+                    } else {
+                        Box(Modifier.fillMaxWidth()) { confirmButton() }
+                    }
                 }
             }
         }
@@ -163,13 +172,13 @@ internal fun FlatPopupMenu(
             modifier = Modifier.width(actualMenuWidth)
                 .then(modifier)
                 .heightIn(max = popupMaxHeight),
-            shape = RectangleShape,
+            shape = RoundedCornerShape(V2Theme.Radius.panel),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
-            border = BorderStroke(0.5.dp, MaterialFlatPalette.outline())
+            border = BorderStroke(1.dp, V2Theme.colors().border)
         ) {
-            Column {
+            Column(Modifier.padding(vertical = 4.dp)) {
                 header?.invoke()
                 // The available height is measured AFTER header/footer, so no
                 // footer height is ever included in the scrolling region.
@@ -195,12 +204,11 @@ internal fun FlatPopupMenu(
 internal fun FlatPopupFooter(
     content: @Composable RowScope.() -> Unit
 ) {
-    AdaptiveHorizontalDivider(thickness = 0.5.dp)
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.End,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         content = content
     )
 }
@@ -219,18 +227,18 @@ internal fun AdaptiveDropdownMenuItem(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 1.dp),
         enabled = enabled,
-        shape = RectangleShape,
+        shape = RoundedCornerShape(V2Theme.Radius.small),
         color = containerColor,
         contentColor = if (enabled) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (leadingIcon != null) Box { leadingIcon() }
             Box(Modifier.weight(1f)) { text() }
