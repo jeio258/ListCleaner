@@ -15,7 +15,7 @@
     <string name="v2c_drawer_item_diagnostic_title">诊断</string>
     <string name="v2c_drawer_item_diagnostic_desc">模块状态、运行计数、日志录制与诊断包导出。</string>
     <string name="v2c_drawer_item_about_title">关于</string>
-    <string name="v2c_drawer_item_about_desc">版本、许可与项目链接。</string>
+    <string name="v2c_drawer_item_about_desc">版本、开发者与项目链接。</string>
 
     <!-- 优先级排序 -->
     <string name="v2c_priority_title">优先级排序</string>

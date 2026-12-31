@@ -7,7 +7,7 @@ import org.junit.Test
 
 class BrowserLinkConfigTest {
     @Test fun normalizesPastedUrls() {
-        assertEquals("github.com", normalizeBrowserHost("HTTPS://GitHub.com/yagay/ListCleaner"))
+        assertEquals("github.com", normalizeBrowserHost("HTTPS://GitHub.com/jeio258/ListCleaner"))
         assertEquals("sub.example.com", normalizeBrowserHost("sub.example.com:443/path"))
         assertNull(normalizeBrowserHost("bad host"))
     }

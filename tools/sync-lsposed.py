@@ -9,7 +9,7 @@ import re
 import subprocess
 import tempfile
 
-SOURCE = 'yagay/ListCleaner'
+SOURCE = 'jeio258/ListCleaner'
 TARGET = 'Xposed-Modules-Repo/com.yagay.ListCleaner'
 ROOT = Path(__file__).resolve().parents[1]
 

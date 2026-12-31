@@ -13,7 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-SOURCE = "yagay/ListCleaner"
+SOURCE = "jeio258/ListCleaner"
 DEFAULT_CHAT_ID = "@LISTCLEANER"
 MARKER_NAME = "telegram-published-v2.json"
 PUBLISH_FORMAT_VERSION = "single-expandable-link-message-v3"

@@ -27,8 +27,8 @@ README、`docs/**` 等 Markdown 改动可能触发 Debug 检查，**不会自动
 
 ## 发布前说明核对
 
-- 首先以即将发布到 `main` 的源码核对 **Controls / 控制、Cleanup / 清理、Settings / 设置** 与内部 **Entry / Component**；同步 README、LSPosed 中英文说明和模块简介。
-- 核对“默认与分类独立清理方式”“分类启用/禁用”“Root 真实组件禁用”三者的区别。常用分类支持 Entry/Component 混合置顶和图标，但属于本地 UI 偏好，不随规则备份。
+- 以即将发布到 `main` 的源码核对首页四标签（分享菜单 / 组件 / 磁贴 / 文本处理）、左侧抽屉和 App 面板功能段；同步 README、LSPosed 中英文说明和模块简介。
+- 核对清理方式（作用于当前用户空间全部 App）与视图筛选的区别，以及 Root 组件禁用与批量锁的独立性；App 置顶属于本机显示偏好，不随多空间备份导入。
 - 运行本地化、双语对照、Material 3 检查及 Debug 构建/单元测试。**开发分支功能不能提前写入已发布版本的 Release Notes 或历史提交归档。**
 - 本说明文档及 App 内文案的更新只触发对应的 Debug 检查；不会自动发布 Release、同步 LSPosed 或发送 Telegram。
 
@@ -54,7 +54,7 @@ storeType=PKCS12
 
 ## 同步到 LSPosed 官方仓库
 
-源码和构建继续保留在 `yagay/ListCleaner`。模块说明和正式 APK Release 会同步到 `Xposed-Modules-Repo/com.yagay.ListCleaner`。
+源码和构建继续保留在 `jeio258/ListCleaner`。模块说明和正式 APK Release 会同步到 `Xposed-Modules-Repo/com.yagay.ListCleaner`。
 
 在**源码仓库** Settings → Secrets and variables → Actions 中添加 `LSPOSED_REPO_TOKEN`。令牌所属账号必须拥有官方模块仓库写权限。外部协作者可在组织策略允许时使用带 `public_repo` 权限的 classic PAT。令牌到期后更新同名 Secret。不要把令牌写入源码、日志或聊天。该凭据仅用于官方仓库同步，不替代 APK 签名配置。
 

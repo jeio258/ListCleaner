@@ -15,7 +15,7 @@
     <string name="v2c_drawer_item_diagnostic_title">Diagnostics</string>
     <string name="v2c_drawer_item_diagnostic_desc">Module status, runtime counters, log recording and diagnostic export.</string>
     <string name="v2c_drawer_item_about_title">About</string>
-    <string name="v2c_drawer_item_about_desc">Version, license and project links.</string>
+    <string name="v2c_drawer_item_about_desc">Version, developer and project links.</string>
 
     <!-- Priority order -->
     <string name="v2c_priority_title">Priority order</string>

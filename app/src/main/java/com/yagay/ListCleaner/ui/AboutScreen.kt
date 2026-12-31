@@ -29,10 +29,9 @@ import com.yagay.ListCleaner.ui.AdaptiveIcon
 import com.yagay.ListCleaner.ui.AdaptiveText
 import com.yagay.ListCleaner.ui.ChevronRight
 
-private const val PROJECT_URL = "https://github.com/yagay/ListCleaner"
-private const val RELEASES_URL = "https://github.com/yagay/ListCleaner/releases/latest"
-private const val ISSUES_URL = "https://github.com/yagay/ListCleaner/issues"
-private const val TELEGRAM_URL = "https://t.me/LISTCLEANER"
+private const val PROJECT_URL = "https://github.com/jeio258/ListCleaner"
+private const val RELEASES_URL = "https://github.com/jeio258/ListCleaner/releases/latest"
+private const val ISSUES_URL = "https://github.com/jeio258/ListCleaner/issues"
 
 /** Version information and project links. Read-only; never changes rules or preferences. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,6 +69,12 @@ fun AboutScreen(onBack: () -> Unit) {
         ) {
             V2cCard {
                 V2cSectionTitle(stringResource(R.string.app_name))
+                AdaptiveText(
+                    text = stringResource(R.string.v2d_about_description),
+                    modifier = Modifier.padding(bottom = V2Theme.Spacing.xs),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 InfoRow(
                     label = stringResource(R.string.lc_about_version),
                     value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
@@ -77,6 +82,10 @@ fun AboutScreen(onBack: () -> Unit) {
                 InfoRow(
                     label = stringResource(R.string.lc_about_developer),
                     value = stringResource(R.string.v2d_about_developer_name),
+                )
+                InfoRow(
+                    label = stringResource(R.string.v2d_about_package_label),
+                    value = "com.yagay.ListCleaner",
                 )
             }
             V2cCard {
@@ -92,10 +101,6 @@ fun AboutScreen(onBack: () -> Unit) {
                 LinkRow(
                     label = stringResource(R.string.lc_about_issues),
                     onClick = { runCatching { uriHandler.openUri(ISSUES_URL) } },
-                )
-                LinkRow(
-                    label = stringResource(R.string.lc_about_telegram),
-                    onClick = { runCatching { uriHandler.openUri(TELEGRAM_URL) } },
                 )
             }
         }

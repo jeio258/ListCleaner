@@ -27,11 +27,10 @@ Parity means equivalent information and structure, not word-for-word translation
 
 ## Navigation, cleanup terminology, and evidence
 
-- Home has four fixed tabs: **Share menu / Components / Tiles / Text menu**. Cross-App capabilities live in the left drawer (Priority order, User spaces, Backup and restore, Scan and list settings, Appearance, Diagnostics, Notifications, LSPosed scope, About). Components, Tiles and Text menu all use an **App card layer → App feature subpage** structure; the App control panel renders only feature segments that actually exist for that App and never renders empty segments.
-- **Cleanup mode** (Hide selected / Show selected only / Show all) applies to every App in the current Android user space and is separate from the **view filter** (All / Hidden / Visible / Locked); changing cleanup mode requires confirmation, while the view filter only changes the visible rows.
-- **Module status** is shown by the top-bar indicator, with detailed status and logs under the drawer's Diagnostics and LSPosed scope pages. Priority order and pinnings on the Share menu home only affect local presentation; they are not component disabling and are not written into rule backups.
-- Secondary selection, impact preview, batch confirmation and reset dialogs share one structure: icon badge, title summary, stat tiles or inset list, and dual actions; destructive actions use an independent danger colour. Resets always require confirmation, and tile pages intentionally have no reset action.
-- Registered candidates, explicitly enabled services, Hook returns, and a host’s final visible UI are different evidence levels. Never call unverified candidates the actual system list.
+- Home has four fixed tabs: **Share menu / Components / Tiles / Text menu**. Cross-App functions live in the left drawer. Components, Tiles and Text menu follow an **App card → App feature page** structure; the App control panel renders only feature segments that exist for that App.
+- **Cleanup mode** (Hide selected / Show selected only / Show all) applies to every App in the current Android user space and requires confirmation when changed; the **view filter** (All / Hidden / Visible / Locked) changes visible rows only.
+- **Module status** is shown by the top-bar indicator; detailed status and logs are under the drawer's Diagnostics and LSPosed scope pages.
+- Registered candidates, explicitly enabled services, Hook returns, and the final system UI are different evidence levels. Unverified candidates must not be described as the actual system list.
 
 ## Content that does not require Chinese
 

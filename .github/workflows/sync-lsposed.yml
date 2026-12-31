@@ -22,7 +22,7 @@ concurrency:
 jobs:
   sync:
     if: >-
-      github.repository == 'yagay/ListCleaner' &&
+      github.repository == 'jeio258/ListCleaner' &&
       (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04

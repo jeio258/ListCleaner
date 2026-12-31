@@ -28,5 +28,7 @@
 
     <!-- About -->
     <string name="v2d_about_subtitle">Version and project links</string>
-    <string name="v2d_about_developer_name">yagay</string>
+    <string name="v2d_about_developer_name">jeio258</string>
+    <string name="v2d_about_description">Manages Android system entry lists, app components, Quick Settings tiles and text-processing entries on Android 12 and newer.</string>
+    <string name="v2d_about_package_label">Package name</string>
 </resources>

@@ -28,5 +28,7 @@
 
     <!-- 关于 -->
     <string name="v2d_about_subtitle">版本与项目链接</string>
-    <string name="v2d_about_developer_name">yagay</string>
+    <string name="v2d_about_developer_name">jeio258</string>
+    <string name="v2d_about_description">管理 Android 12 及以上版本的系统入口列表、应用组件、快捷设置磁贴与文本处理条目。</string>
+    <string name="v2d_about_package_label">包名</string>
 </resources>

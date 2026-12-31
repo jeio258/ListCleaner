@@ -27,8 +27,8 @@ README / `docs/**` / Markdown changes may trigger Debug checks but **do not auto
 
 ## Pre-release documentation review
 
-- Compare the code about to ship from `main` with **Controls / 控制, Cleanup / 清理, Settings / 设置** and the inner **Entry / Component** tabs; update both README and LSPosed languages plus the module summaries.
-- Distinguish default/per-category cleanup methods, category enable/disable switches, and actual Root component disabling. Mixed Entry/Component favorites and icons are local UI preferences excluded from rule backups.
+- Compare the code about to ship from `main` with the four home tabs (Share menu / Components / Tiles / Text menu), the left drawer and App panel feature segments; update both README and LSPosed languages plus the module summaries.
+- Verify the difference between cleanup mode (applies to every App in the current space) and the view filter, and that Root component disabling is independent from bulk locks. App pinning is a local display preference excluded from multi-space backups.
 - Run localization, bilingual parity, Material 3 checks, Debug build and unit tests. **Do not add development-only changes to already published Release Notes or immutable historical commit archives.**
 - Documentation and in-app copy changes trigger only applicable Debug checks; they never publish a signed Release, synchronize LSPosed or post to Telegram automatically.
 
@@ -54,7 +54,7 @@ The fixed Release certificate normally differs from an older Debug certificate, 
 
 ## Synchronizing to the official LSPosed repository
 
-Source code and builds remain in `yagay/ListCleaner`. Module documentation and official APK releases are mirrored to `Xposed-Modules-Repo/com.yagay.ListCleaner`.
+Source code and builds remain in `jeio258/ListCleaner`. Module documentation and official APK releases are mirrored to `Xposed-Modules-Repo/com.yagay.ListCleaner`.
 
 In the **source repository**, add `LSPOSED_REPO_TOKEN` under Settings → Secrets and variables → Actions. The token owner must have write access to the official module repository. External collaborators can use a classic PAT with `public_repo` when allowed by organization policy. Update the same Secret when the token expires. Never place the token in source code, logs, or chat. This credential is only for official repository synchronization and does not replace APK signing configuration.
 
